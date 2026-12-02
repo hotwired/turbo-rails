@@ -360,13 +360,41 @@ class Turbo::StreamsChannelTest < ActionCable::Channel::TestCase
     end
   end
 
-  test "broadcasting keeps blank streamables so the stream name matches turbo_stream_from" do
-    [false, nil, ""].each do |blank|
-      stream = Turbo::StreamsChannel.verified_stream_name(Turbo::StreamsChannel.signed_stream_name(["a", blank, "b"]))
+  test "broadcasting now keeps blank streamables" do
+    assert_broadcast_on "stream:false:messages", turbo_stream_action_tag("remove", target: "message_1") do
+      Turbo::StreamsChannel.broadcast_remove_to "stream", false, "messages", target: "message_1"
+    end
 
-      assert_broadcasts stream, 2 do
-        Turbo::StreamsChannel.broadcast_remove_to "a", blank, "b", target: "x"
-        perform_enqueued_jobs { Turbo::StreamsChannel.broadcast_replace_later_to "a", blank, "b", target: "x", html: "y" }
+    assert_broadcast_on "stream::messages", turbo_stream_action_tag("remove", target: "message_1") do
+      Turbo::StreamsChannel.broadcast_remove_to "stream", nil, "messages", target: "message_1"
+    end
+
+    assert_broadcast_on "stream::messages", turbo_stream_action_tag("remove", target: "message_1") do
+      Turbo::StreamsChannel.broadcast_remove_to "stream", "", "messages", target: "message_1"
+    end
+  end
+
+  test "broadcasting later keeps blank streamables" do
+    options = { partial: "messages/message", locals: { message: "hello!" } }
+
+    assert_broadcast_on "stream:false:messages", turbo_stream_action_tag("replace", target: "message_1", template: render(options)) do
+      perform_enqueued_jobs do
+        Turbo::StreamsChannel.broadcast_replace_later_to \
+          "stream", false, "messages", target: "message_1", **options
+      end
+    end
+
+    assert_broadcast_on "stream::messages", turbo_stream_action_tag("replace", target: "message_1", template: render(options)) do
+      perform_enqueued_jobs do
+        Turbo::StreamsChannel.broadcast_replace_later_to \
+          "stream", nil, "messages", target: "message_1", **options
+      end
+    end
+
+    assert_broadcast_on "stream::messages", turbo_stream_action_tag("replace", target: "message_1", template: render(options)) do
+      perform_enqueued_jobs do
+        Turbo::StreamsChannel.broadcast_replace_later_to \
+          "stream", "", "messages", target: "message_1", **options
       end
     end
   end
