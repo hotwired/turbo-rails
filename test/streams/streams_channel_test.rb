@@ -359,4 +359,15 @@ class Turbo::StreamsChannelTest < ActionCable::Channel::TestCase
       end
     end
   end
+
+  test "broadcasting keeps blank streamables so the stream name matches turbo_stream_from" do
+    [false, nil, ""].each do |blank|
+      stream = Turbo::StreamsChannel.verified_stream_name(Turbo::StreamsChannel.signed_stream_name(["a", blank, "b"]))
+
+      assert_broadcasts stream, 2 do
+        Turbo::StreamsChannel.broadcast_remove_to "a", blank, "b", target: "x"
+        perform_enqueued_jobs { Turbo::StreamsChannel.broadcast_replace_later_to "a", blank, "b", target: "x", html: "y" }
+      end
+    end
+  end
 end

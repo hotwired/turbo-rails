@@ -77,9 +77,8 @@ module Turbo::Streams::Broadcasts
 
   def broadcast_action_later_to(*streamables, action:, target: nil, targets: nil, attributes: {}, **rendering)
     streamables.flatten!
-    streamables.compact_blank!
 
-    if streamables.present?
+    if streamables.any?(&:present?)
       target = convert_to_turbo_stream_dom_id(target)
       targets = convert_to_turbo_stream_dom_id(targets, include_selector: true)
       Turbo::Streams::ActionBroadcastJob.perform_later \
@@ -97,9 +96,8 @@ module Turbo::Streams::Broadcasts
 
   def broadcast_stream_to(*streamables, content:)
     streamables.flatten!
-    streamables.compact_blank!
 
-    if streamables.present?
+    if streamables.any?(&:present?)
       ActionCable.server.broadcast stream_name_from(streamables), content
     end
   end
