@@ -16,5 +16,6 @@ Rails.application.routes.draw do
   namespace :admin do
     resources :companies
   end
+  resource :inline_stream, only: :show
   resource :request_id
 end
