@@ -91,14 +91,16 @@ Partial page updates that are **delivered asynchronously over a web socket conne
 
 With this Rails integration, you can create these asynchronous updates directly in response to your model changes. Turbo uses Active Jobs to provide asynchronous partial rendering and Action Cable to deliver those updates to subscribers.
 
-This gem provides a `turbo_stream_from` helper to create a turbo stream.
+Use the [`turbo_stream_from` helper](https://rubydoc.info/github/hotwired/turbo-rails/main/Turbo/StreamsHelper#turbo_stream_from-instance_method) to subscribe to a stream.
 
 ```erb
 <%# app/views/todos/show.html.erb %>
-<%= turbo_stream_from dom_id(@todo) %>
+<%= turbo_stream_from @todo %>
 
-<%# Rest of show here %>
+<%= render @todo %>
 ```
+
+Use `dom_id(todo)` as the ID of the todo partial's root element so broadcasts can target it. Broadcast from [model callbacks](https://rubydoc.info/github/hotwired/turbo-rails/main/Turbo/Broadcastable/ClassMethods#broadcasts-instance_method) or directly through [`Turbo::StreamsChannel`](https://rubydoc.info/github/hotwired/turbo-rails/main/Turbo/Streams/Broadcasts).
 
 ### Testing Turbo Stream Broadcasts
 
