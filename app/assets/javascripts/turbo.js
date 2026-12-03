@@ -172,11 +172,11 @@ function nextRepaint() {
 }
 
 function nextAnimationFrame() {
-  return new Promise((resolve => requestAnimationFrame((() => resolve()))));
+  return new Promise(resolve => requestAnimationFrame(() => resolve()));
 }
 
 function nextEventLoopTick() {
-  return new Promise((resolve => setTimeout((() => resolve()), 0)));
+  return new Promise(resolve => setTimeout(() => resolve(), 0));
 }
 
 function parseHTMLDocument(html = "") {
@@ -187,20 +187,20 @@ function unindent(strings, ...values) {
   const lines = interpolate(strings, values).replace(/^\n/, "").split("\n");
   const match = lines[0].match(/^\s+/);
   const indent = match ? match[0].length : 0;
-  return lines.map((line => line.slice(indent))).join("\n");
+  return lines.map(line => line.slice(indent)).join("\n");
 }
 
 function interpolate(strings, values) {
-  return strings.reduce(((result, string, i) => {
+  return strings.reduce((result, string, i) => {
     const value = values[i] == undefined ? "" : values[i];
     return result + string + value;
-  }), "");
+  }, "");
 }
 
 function uuid() {
   return Array.from({
     length: 36
-  }).map(((_, i) => {
+  }).map((_, i) => {
     if (i == 8 || i == 13 || i == 18 || i == 23) {
       return "-";
     } else if (i == 14) {
@@ -210,18 +210,18 @@ function uuid() {
     } else {
       return Math.floor(Math.random() * 16).toString(16);
     }
-  })).join("");
+  }).join("");
 }
 
 function getAttribute(attributeName, ...elements) {
-  for (const value of elements.map((element => element?.getAttribute(attributeName)))) {
+  for (const value of elements.map(element => element?.getAttribute(attributeName))) {
     if (typeof value == "string") return value;
   }
   return null;
 }
 
 function hasAttribute(attributeName, ...elements) {
-  return elements.some((element => element && element.hasAttribute(attributeName)));
+  return elements.some(element => element && element.hasAttribute(attributeName));
 }
 
 function markAsBusy(...elements) {
@@ -243,7 +243,7 @@ function clearBusyState(...elements) {
 }
 
 function waitForLoad(element, timeoutInMilliseconds = 2e3) {
-  return new Promise((resolve => {
+  return new Promise(resolve => {
     const onComplete = () => {
       element.removeEventListener("error", onComplete);
       element.removeEventListener("load", onComplete);
@@ -256,7 +256,7 @@ function waitForLoad(element, timeoutInMilliseconds = 2e3) {
       once: true
     });
     setTimeout(resolve, timeoutInMilliseconds);
-  }));
+  });
 }
 
 function getHistoryMethodForAction(action) {
@@ -700,7 +700,7 @@ class FetchRequest {
     this.headers["Accept"] = [ mimeType, this.headers["Accept"] ].join(", ");
   }
   async #allowRequestToBeIntercepted(fetchOptions) {
-    const requestInterception = new Promise((resolve => this.#resolveRequestPromise = resolve));
+    const requestInterception = new Promise(resolve => this.#resolveRequestPromise = resolve);
     const event = dispatch("turbo:before-fetch-request", {
       cancelable: true,
       detail: {
@@ -871,11 +871,11 @@ class PrefetchCache extends LRUCache {
     this.prefetchDelay = prefetchDelay;
   }
   putLater(url, request, ttl) {
-    this.#prefetchTimeout = setTimeout((() => {
+    this.#prefetchTimeout = setTimeout(() => {
       request.perform();
       this.put(url, request, ttl);
       this.#prefetchTimeout = null;
-    }), this.prefetchDelay);
+    }, this.prefetchDelay);
   }
   put(url, request, ttl = cacheTtl) {
     super.put(url, request);
@@ -1096,7 +1096,7 @@ function buildFormData(formElement, submitter) {
 function getCookieValue(cookieName) {
   if (cookieName != null) {
     const cookies = document.cookie ? document.cookie.split("; ") : [];
-    const cookie = cookies.find((cookie => cookie.startsWith(cookieName)));
+    const cookie = cookies.find(cookie => cookie.startsWith(cookieName));
     if (cookie) {
       const value = cookie.split("=").slice(1).join("=");
       return value ? decodeURIComponent(value) : undefined;
@@ -1281,10 +1281,10 @@ class View {
     const shouldInvalidate = willRender;
     if (shouldRender) {
       try {
-        this.renderPromise = new Promise((resolve => this.#resolveRenderPromise = resolve));
+        this.renderPromise = new Promise(resolve => this.#resolveRenderPromise = resolve);
         this.renderer = renderer;
         await this.prepareToRenderSnapshot(renderer);
-        const renderInterception = new Promise((resolve => this.#resolveInterceptionPromise = resolve));
+        const renderInterception = new Promise(resolve => this.#resolveInterceptionPromise = resolve);
         const options = {
           resume: this.#resolveInterceptionPromise,
           render: this.renderer.renderElement,
@@ -1472,10 +1472,10 @@ class FormLinkClickObserver {
     if (turboStream) form.setAttribute("data-turbo-stream", "");
     this.delegate.submittedFormLinkToLocation(link, location, form);
     document.body.appendChild(form);
-    form.addEventListener("turbo:submit-end", (() => form.remove()), {
+    form.addEventListener("turbo:submit-end", () => form.remove(), {
       once: true
     });
-    requestAnimationFrame((() => form.requestSubmit()));
+    requestAnimationFrame(() => form.requestSubmit());
   }
 }
 
@@ -1518,7 +1518,7 @@ class Bardo {
     placeholder?.replaceWith(permanentElement);
   }
   getPlaceholderById(id) {
-    return this.placeholders.find((element => element.content == id));
+    return this.placeholders.find(element => element.content == id);
   }
   get placeholders() {
     return [ ...document.querySelectorAll("meta[name=turbo-permanent-placeholder][content]") ];
@@ -1541,10 +1541,10 @@ class Renderer {
     this.isPreview = isPreview;
     this.willRender = willRender;
     this.renderElement = this.constructor.renderElement;
-    this.promise = new Promise(((resolve, reject) => this.resolvingFunctions = {
+    this.promise = new Promise((resolve, reject) => this.resolvingFunctions = {
       resolve: resolve,
       reject: reject
-    }));
+    });
   }
   get shouldRender() {
     return true;
@@ -1626,9 +1626,9 @@ class FrameRenderer extends Renderer {
   }
   async render() {
     await nextRepaint();
-    this.preservingPermanentElements((() => {
+    this.preservingPermanentElements(() => {
       this.loadFrameElement();
-    }));
+    });
     this.scrollFrameIntoView();
     await nextRepaint();
     this.focusFirstAutofocusableElement();
@@ -1707,14 +1707,14 @@ var Idiomorph = function() {
     oldNode = normalizeElement(oldNode);
     const newNode = normalizeParent(newContent);
     const ctx = createMorphContext(oldNode, newNode, config);
-    const morphedNodes = saveAndRestoreFocus(ctx, (() => withHeadBlocking(ctx, oldNode, newNode, (ctx => {
+    const morphedNodes = saveAndRestoreFocus(ctx, () => withHeadBlocking(ctx, oldNode, newNode, ctx => {
       if (ctx.morphStyle === "innerHTML") {
         morphChildren(ctx, oldNode, newNode);
         return Array.from(oldNode.childNodes);
       } else {
         return morphOuterHTML(ctx, oldNode, newNode);
       }
-    }))));
+    }));
     ctx.pantry.remove();
     return morphedNodes;
   }
@@ -2012,7 +2012,7 @@ var Idiomorph = function() {
       const newHead = newNode.querySelector("head");
       if (oldHead && newHead) {
         const promises = handleHeadElement(oldHead, newHead, ctx);
-        return Promise.all(promises).then((() => {
+        return Promise.all(promises).then(() => {
           const newCtx = Object.assign(ctx, {
             head: {
               block: false,
@@ -2020,7 +2020,7 @@ var Idiomorph = function() {
             }
           });
           return callback(newCtx);
-        }));
+        });
       }
     }
     return callback(ctx);
@@ -2065,12 +2065,12 @@ var Idiomorph = function() {
       if (ctx.callbacks.beforeNodeAdded(newElt) !== false) {
         if ("href" in newElt && newElt.href || "src" in newElt && newElt.src) {
           let resolve;
-          let promise = new Promise((function(_resolve) {
+          let promise = new Promise(function(_resolve) {
             resolve = _resolve;
-          }));
-          newElt.addEventListener("load", (function() {
+          });
+          newElt.addEventListener("load", function() {
             resolve();
-          }));
+          });
           promises.push(promise);
         }
         oldHead.appendChild(newElt);
@@ -2252,7 +2252,7 @@ var Idiomorph = function() {
         return nodes;
       }
       querySelectorAll(selector) {
-        return this.childNodes.reduce(((results, node) => {
+        return this.childNodes.reduce((results, node) => {
           if (node instanceof Element) {
             if (node.matches(selector)) results.push(node);
             const nodeList = node.querySelectorAll(selector);
@@ -2261,7 +2261,7 @@ var Idiomorph = function() {
             }
           }
           return results;
-        }), []);
+        }, []);
       }
       insertBefore(node, referenceNode) {
         return this.realParentNode.insertBefore(node, referenceNode);
@@ -2444,12 +2444,12 @@ class ProgressBar {
   hide() {
     if (this.visible && !this.hiding) {
       this.hiding = true;
-      this.fadeProgressElement((() => {
+      this.fadeProgressElement(() => {
         this.uninstallProgressElement();
         this.stopTrickling();
         this.visible = false;
         this.hiding = false;
-      }));
+      });
     }
   }
   setValue(value) {
@@ -2487,9 +2487,9 @@ class ProgressBar {
     this.setValue(this.value + Math.random() / 100);
   };
   refresh() {
-    requestAnimationFrame((() => {
+    requestAnimationFrame(() => {
       this.progressElement.style.width = `${10 + this.value * 90}%`;
-    }));
+    });
   }
   createStylesheetElement() {
     const element = document.createElement("style");
@@ -2509,7 +2509,7 @@ class ProgressBar {
 }
 
 class HeadSnapshot extends Snapshot {
-  detailsByOuterHTML=this.children.filter((element => !elementIsNoscript(element))).map((element => elementWithoutNonce(element))).reduce(((result, element) => {
+  detailsByOuterHTML=this.children.filter(element => !elementIsNoscript(element)).map(element => elementWithoutNonce(element)).reduce((result, element) => {
     const {outerHTML: outerHTML} = element;
     const details = outerHTML in result ? result[outerHTML] : {
       type: elementType(element),
@@ -2523,9 +2523,9 @@ class HeadSnapshot extends Snapshot {
         elements: [ ...details.elements, element ]
       }
     };
-  }), {});
+  }, {});
   get trackedElementSignature() {
-    return Object.keys(this.detailsByOuterHTML).filter((outerHTML => this.detailsByOuterHTML[outerHTML].tracked)).join("");
+    return Object.keys(this.detailsByOuterHTML).filter(outerHTML => this.detailsByOuterHTML[outerHTML].tracked).join("");
   }
   getScriptElementsNotInSnapshot(snapshot) {
     return this.getElementsMatchingTypeNotInSnapshot("script", snapshot);
@@ -2534,10 +2534,10 @@ class HeadSnapshot extends Snapshot {
     return this.getElementsMatchingTypeNotInSnapshot("stylesheet", snapshot);
   }
   getElementsMatchingTypeNotInSnapshot(matchedType, snapshot) {
-    return Object.keys(this.detailsByOuterHTML).filter((outerHTML => !(outerHTML in snapshot.detailsByOuterHTML))).map((outerHTML => this.detailsByOuterHTML[outerHTML])).filter((({type: type}) => type == matchedType)).map((({elements: [element]}) => element));
+    return Object.keys(this.detailsByOuterHTML).filter(outerHTML => !(outerHTML in snapshot.detailsByOuterHTML)).map(outerHTML => this.detailsByOuterHTML[outerHTML]).filter(({type: type}) => type == matchedType).map(({elements: [element]}) => element);
   }
   get provisionalElements() {
-    return Object.keys(this.detailsByOuterHTML).reduce(((result, outerHTML) => {
+    return Object.keys(this.detailsByOuterHTML).reduce((result, outerHTML) => {
       const {type: type, tracked: tracked, elements: elements} = this.detailsByOuterHTML[outerHTML];
       if (type == null && !tracked) {
         return [ ...result, ...elements ];
@@ -2546,17 +2546,17 @@ class HeadSnapshot extends Snapshot {
       } else {
         return result;
       }
-    }), []);
+    }, []);
   }
   getMetaValue(name) {
     const element = this.findMetaElementByName(name);
     return element ? element.getAttribute("content") : null;
   }
   findMetaElementByName(name) {
-    return Object.keys(this.detailsByOuterHTML).reduce(((result, outerHTML) => {
+    return Object.keys(this.detailsByOuterHTML).reduce((result, outerHTML) => {
       const {elements: [element]} = this.detailsByOuterHTML[outerHTML];
       return elementIsMetaElementWithName(element, name) ? element : result;
-    }), undefined | undefined);
+    }, undefined | undefined);
   }
 }
 
@@ -2677,9 +2677,9 @@ class ViewTransitioner {
   renderChange(useViewTransition, render) {
     if (useViewTransition && this.viewTransitionsAvailable && !this.#viewTransitionStarted) {
       this.#viewTransitionStarted = true;
-      this.#lastOperation = this.#lastOperation.then((async () => {
+      this.#lastOperation = this.#lastOperation.then(async () => {
         await document.startViewTransition(render).finished;
-      }));
+      });
     } else {
       this.#lastOperation = this.#lastOperation.then(render);
     }
@@ -2855,7 +2855,7 @@ class Visit {
   loadResponse() {
     if (this.response) {
       const {statusCode: statusCode, responseHTML: responseHTML} = this.response;
-      this.render((async () => {
+      this.render(async () => {
         if (this.shouldCacheSnapshot) this.cacheSnapshot();
         if (this.view.renderPromise) await this.view.renderPromise;
         if (isSuccessful(statusCode) && responseHTML != null) {
@@ -2868,7 +2868,7 @@ class Visit {
           this.adapter.visitRendered(this);
           this.fail();
         }
-      }));
+      });
     }
   }
   getCachedSnapshot() {
@@ -2891,7 +2891,7 @@ class Visit {
     const snapshot = this.getCachedSnapshot();
     if (snapshot) {
       const isPreview = this.shouldIssueRequest();
-      this.render((async () => {
+      this.render(async () => {
         this.cacheSnapshot();
         if (this.isPageRefresh) {
           this.adapter.visitRendered(this);
@@ -2903,7 +2903,7 @@ class Visit {
             this.complete();
           }
         }
-      }));
+      });
     }
   }
   followRedirect() {
@@ -3012,23 +3012,23 @@ class Visit {
   }
   cacheSnapshot() {
     if (!this.snapshotCached) {
-      this.view.cacheSnapshot(this.snapshot).then((snapshot => snapshot && this.visitCachedSnapshot(snapshot)));
+      this.view.cacheSnapshot(this.snapshot).then(snapshot => snapshot && this.visitCachedSnapshot(snapshot));
       this.snapshotCached = true;
     }
   }
   async render(callback) {
     this.cancelRender();
-    await new Promise((resolve => {
-      this.frame = document.visibilityState === "hidden" ? setTimeout((() => resolve()), 0) : requestAnimationFrame((() => resolve()));
-    }));
+    await new Promise(resolve => {
+      this.frame = document.visibilityState === "hidden" ? setTimeout(() => resolve(), 0) : requestAnimationFrame(() => resolve());
+    });
     await callback();
     delete this.frame;
   }
   async renderPageSnapshot(snapshot, isPreview) {
-    await this.viewTransitioner.renderChange(this.view.shouldTransitionTo(snapshot), (async () => {
+    await this.viewTransitioner.renderChange(this.view.shouldTransitionTo(snapshot), async () => {
       await this.view.renderPage(snapshot, isPreview, this.willRender, this);
       this.performScroll();
-    }));
+    });
   }
   cancelRender() {
     if (this.frame) {
@@ -3665,13 +3665,13 @@ class ScrollObserver {
 
 class StreamMessageRenderer {
   render({fragment: fragment}) {
-    Bardo.preservingPermanentElements(this, getPermanentElementMapForFragment(fragment), (() => {
-      withAutofocusFromFragment(fragment, (() => {
-        withPreservedFocus((() => {
+    Bardo.preservingPermanentElements(this, getPermanentElementMapForFragment(fragment), () => {
+      withAutofocusFromFragment(fragment, () => {
+        withPreservedFocus(() => {
           document.documentElement.appendChild(fragment);
-        }));
-      }));
-    }));
+        });
+      });
+    });
   }
   enteringBardo(currentPermanentElement, newPermanentElement) {
     newPermanentElement.replaceWith(currentPermanentElement.cloneNode(true));
@@ -3722,7 +3722,7 @@ async function withAutofocusFromFragment(fragment, callback) {
 }
 
 async function withPreservedFocus(callback) {
-  const [activeElementBeforeRender, activeElementAfterRender] = await around(callback, (() => document.activeElement));
+  const [activeElementBeforeRender, activeElementAfterRender] = await around(callback, () => document.activeElement);
   const restoreFocusTo = activeElementBeforeRender && activeElementBeforeRender.id;
   if (restoreFocusTo) {
     const elementToFocus = document.getElementById(restoreFocusTo);
@@ -3911,10 +3911,10 @@ class PageRenderer extends Renderer {
     }
   }
   async replaceBody() {
-    await this.preservingPermanentElements((async () => {
+    await this.preservingPermanentElements(async () => {
       this.activateNewBody();
       await this.assignNewBody();
-    }));
+    });
   }
   get trackedElementsAreIdentical() {
     return this.currentHeadSnapshot.trackedElementSignature == this.newHeadSnapshot.trackedElementSignature;
@@ -3996,7 +3996,7 @@ class PageRenderer extends Renderer {
     await this.renderElement(this.currentElement, this.newElement);
   }
   get unusedDynamicStylesheetElements() {
-    return this.oldHeadStylesheetElements.filter((element => element.getAttribute("data-turbo-track") === "dynamic"));
+    return this.oldHeadStylesheetElements.filter(element => element.getAttribute("data-turbo-track") === "dynamic");
   }
   get oldHeadStylesheetElements() {
     return this.currentHeadSnapshot.getStylesheetElementsNotInSnapshot(this.newHeadSnapshot);
@@ -4876,21 +4876,21 @@ class FrameController {
     const request = new FetchRequest(this, FetchMethod.get, url, new URLSearchParams, this.element);
     this.#currentFetchRequest?.cancel();
     this.#currentFetchRequest = request;
-    return new Promise((resolve => {
+    return new Promise(resolve => {
       this.#resolveVisitPromise = () => {
         this.#resolveVisitPromise = () => {};
         this.#currentFetchRequest = null;
         resolve();
       };
       request.perform();
-    }));
+    });
   }
   #navigateFrame(element, url, submitter) {
     const frame = this.#findFrameElement(element, submitter);
     frame.delegate.proposeVisitIfNavigatedWithAction(frame, getVisitAction(submitter, element, frame));
-    this.#withCurrentNavigationElement(element, (() => {
+    this.#withCurrentNavigationElement(element, () => {
       frame.src = url;
-    }));
+    });
   }
   proposeVisitIfNavigatedWithAction(frame, action = null) {
     this.action = action;
@@ -5037,9 +5037,9 @@ class FrameController {
     }
   }
   set sourceURL(sourceURL) {
-    this.#ignoringChangesToAttribute("src", (() => {
+    this.#ignoringChangesToAttribute("src", () => {
       this.element.src = sourceURL ?? null;
-    }));
+    });
   }
   get loadingStyle() {
     return this.element.loading;
@@ -5108,43 +5108,43 @@ function activateElement(element, currentURL) {
 const StreamActions = {
   after() {
     this.removeDuplicateTargetSiblings();
-    this.targetElements.forEach((e => e.parentElement?.insertBefore(this.templateContent, e.nextSibling)));
+    this.targetElements.forEach(e => e.parentElement?.insertBefore(this.templateContent, e.nextSibling));
   },
   append() {
     this.removeDuplicateTargetChildren();
-    this.targetElements.forEach((e => e.append(this.templateContent)));
+    this.targetElements.forEach(e => e.append(this.templateContent));
   },
   before() {
     this.removeDuplicateTargetSiblings();
-    this.targetElements.forEach((e => e.parentElement?.insertBefore(this.templateContent, e)));
+    this.targetElements.forEach(e => e.parentElement?.insertBefore(this.templateContent, e));
   },
   prepend() {
     this.removeDuplicateTargetChildren();
-    this.targetElements.forEach((e => e.prepend(this.templateContent)));
+    this.targetElements.forEach(e => e.prepend(this.templateContent));
   },
   remove() {
-    this.targetElements.forEach((e => e.remove()));
+    this.targetElements.forEach(e => e.remove());
   },
   replace() {
     const method = this.getAttribute("method");
-    this.targetElements.forEach((targetElement => {
+    this.targetElements.forEach(targetElement => {
       if (method === "morph") {
         morphElements(targetElement, this.templateContent);
       } else {
         targetElement.replaceWith(this.templateContent);
       }
-    }));
+    });
   },
   update() {
     const method = this.getAttribute("method");
-    this.targetElements.forEach((targetElement => {
+    this.targetElements.forEach(targetElement => {
       if (method === "morph") {
         morphChildren(targetElement, this.templateContent);
       } else {
         targetElement.innerHTML = "";
         targetElement.append(this.templateContent);
       }
-    }));
+    });
   },
   refresh() {
     const method = this.getAttribute("method");
@@ -5186,20 +5186,20 @@ class StreamElement extends HTMLElement {
     } catch {}
   }
   removeDuplicateTargetChildren() {
-    this.duplicateChildren.forEach((c => c.remove()));
+    this.duplicateChildren.forEach(c => c.remove());
   }
   get duplicateChildren() {
-    const existingChildren = this.targetElements.flatMap((e => [ ...e.children ])).filter((c => !!c.getAttribute("id")));
-    const newChildrenIds = [ ...this.templateContent?.children || [] ].filter((c => !!c.getAttribute("id"))).map((c => c.getAttribute("id")));
-    return existingChildren.filter((c => newChildrenIds.includes(c.getAttribute("id"))));
+    const existingChildren = this.targetElements.flatMap(e => [ ...e.children ]).filter(c => !!c.getAttribute("id"));
+    const newChildrenIds = [ ...this.templateContent?.children || [] ].filter(c => !!c.getAttribute("id")).map(c => c.getAttribute("id"));
+    return existingChildren.filter(c => newChildrenIds.includes(c.getAttribute("id")));
   }
   removeDuplicateTargetSiblings() {
-    this.duplicateSiblings.forEach((c => c.remove()));
+    this.duplicateSiblings.forEach(c => c.remove());
   }
   get duplicateSiblings() {
-    const existingChildren = this.targetElements.flatMap((e => [ ...e.parentElement.children ])).filter((c => !!c.id));
-    const newChildrenIds = [ ...this.templateContent?.children || [] ].filter((c => !!c.id)).map((c => c.id));
-    return existingChildren.filter((c => newChildrenIds.includes(c.id)));
+    const existingChildren = this.targetElements.flatMap(e => [ ...e.parentElement.children ]).filter(c => !!c.id);
+    const newChildrenIds = [ ...this.templateContent?.children || [] ].filter(c => !!c.id).map(c => c.id);
+    return existingChildren.filter(c => newChildrenIds.includes(c.id));
   }
   get performAction() {
     if (this.action) {
@@ -5387,9 +5387,9 @@ function setConsumer(newConsumer) {
 }
 
 async function createConsumer$1() {
-  const {createConsumer: createConsumer} = await Promise.resolve().then((function() {
+  const {createConsumer: createConsumer} = await Promise.resolve().then(function() {
     return index;
-  }));
+  });
   return createConsumer();
 }
 
@@ -5410,13 +5410,13 @@ function walk(obj) {
   if (!obj || typeof obj !== "object") return obj;
   if (obj instanceof Date || obj instanceof RegExp) return obj;
   if (Array.isArray(obj)) return obj.map(walk);
-  return Object.keys(obj).reduce((function(acc, key) {
-    var camel = key[0].toLowerCase() + key.slice(1).replace(/([A-Z]+)/g, (function(m, x) {
+  return Object.keys(obj).reduce(function(acc, key) {
+    var camel = key[0].toLowerCase() + key.slice(1).replace(/([A-Z]+)/g, function(m, x) {
       return "_" + x.toLowerCase();
-    }));
+    });
     acc[camel] = walk(obj[key]);
     return acc;
-  }), {});
+  }, {});
 }
 
 class TurboCableStreamSourceElement extends HTMLElement {
@@ -5481,7 +5481,7 @@ if (customElements.get("turbo-cable-stream-source") === undefined) {
 function encodeMethodIntoRequestBody(event) {
   if (event.target instanceof HTMLFormElement) {
     const {target: form, detail: {fetchOptions: fetchOptions}} = event;
-    form.addEventListener("turbo:submit-start", (({detail: {formSubmission: {submitter: submitter}}}) => {
+    form.addEventListener("turbo:submit-start", ({detail: {formSubmission: {submitter: submitter}}}) => {
       const body = isBodyInit(fetchOptions.body) ? fetchOptions.body : new URLSearchParams;
       const method = determineFetchMethod(submitter, body, form);
       if (!/get/i.test(method)) {
@@ -5492,7 +5492,7 @@ function encodeMethodIntoRequestBody(event) {
         }
         fetchOptions.method = "post";
       }
-    }), {
+    }, {
       once: true
     });
   }
@@ -5597,10 +5597,10 @@ class ConnectionMonitor {
     clearTimeout(this.pollTimeout);
   }
   poll() {
-    this.pollTimeout = setTimeout((() => {
+    this.pollTimeout = setTimeout(() => {
       this.reconnectIfStale();
       this.poll();
-    }), this.getPollInterval());
+    }, this.getPollInterval());
   }
   getPollInterval() {
     const {staleThreshold: staleThreshold, reconnectionBackoffRate: reconnectionBackoffRate} = this.constructor;
@@ -5632,12 +5632,12 @@ class ConnectionMonitor {
   }
   visibilityDidChange() {
     if (document.visibilityState === "visible") {
-      setTimeout((() => {
+      setTimeout(() => {
         if (this.connectionIsStale() || !this.connection.isOpen()) {
           logger.log(`ConnectionMonitor reopening stale connection on visibilitychange. visibilityState = ${document.visibilityState}`);
           this.connection.reopen();
         }
-      }), 200);
+      }, 200);
     }
   }
 }
@@ -5894,7 +5894,7 @@ class SubscriptionGuarantor {
   }
   forget(subscription) {
     logger.log(`SubscriptionGuarantor forgetting ${subscription.identifier}`);
-    this.pendingSubscriptions = this.pendingSubscriptions.filter((s => s !== subscription));
+    this.pendingSubscriptions = this.pendingSubscriptions.filter(s => s !== subscription);
   }
   startGuaranteeing() {
     this.stopGuaranteeing();
@@ -5904,14 +5904,14 @@ class SubscriptionGuarantor {
     clearTimeout(this.retryTimeout);
   }
   retrySubscribing() {
-    this.retryTimeout = setTimeout((() => {
+    this.retryTimeout = setTimeout(() => {
       if (this.subscriptions && typeof this.subscriptions.subscribe === "function") {
-        this.pendingSubscriptions.map((subscription => {
+        this.pendingSubscriptions.map(subscription => {
           logger.log(`SubscriptionGuarantor resubscribing ${subscription.identifier}`);
           this.subscriptions.subscribe(subscription);
-        }));
+        });
       }
-    }), 500);
+    }, 500);
   }
 }
 
@@ -5946,25 +5946,25 @@ class Subscriptions {
     return subscription;
   }
   reject(identifier) {
-    return this.findAll(identifier).map((subscription => {
+    return this.findAll(identifier).map(subscription => {
       this.forget(subscription);
       this.notify(subscription, "rejected");
       return subscription;
-    }));
+    });
   }
   forget(subscription) {
     this.guarantor.forget(subscription);
-    this.subscriptions = this.subscriptions.filter((s => s !== subscription));
+    this.subscriptions = this.subscriptions.filter(s => s !== subscription);
     return subscription;
   }
   findAll(identifier) {
-    return this.subscriptions.filter((s => s.identifier === identifier));
+    return this.subscriptions.filter(s => s.identifier === identifier);
   }
   reload() {
-    return this.subscriptions.map((subscription => this.subscribe(subscription)));
+    return this.subscriptions.map(subscription => this.subscribe(subscription));
   }
   notifyAll(callbackName, ...args) {
-    return this.subscriptions.map((subscription => this.notify(subscription, callbackName, ...args)));
+    return this.subscriptions.map(subscription => this.notify(subscription, callbackName, ...args));
   }
   notify(subscription, callbackName, ...args) {
     let subscriptions;
@@ -5973,7 +5973,7 @@ class Subscriptions {
     } else {
       subscriptions = [ subscription ];
     }
-    return subscriptions.map((subscription => typeof subscription[callbackName] === "function" ? subscription[callbackName](...args) : undefined));
+    return subscriptions.map(subscription => typeof subscription[callbackName] === "function" ? subscription[callbackName](...args) : undefined);
   }
   subscribe(subscription) {
     if (this.sendCommand(subscription, "subscribe")) {
@@ -5982,7 +5982,7 @@ class Subscriptions {
   }
   confirmSubscription(identifier) {
     logger.log(`Subscription confirmed ${identifier}`);
-    this.findAll(identifier).map((subscription => this.guarantor.forget(subscription)));
+    this.findAll(identifier).map(subscription => this.guarantor.forget(subscription));
   }
   sendCommand(subscription, command) {
     const {identifier: identifier} = subscription;
