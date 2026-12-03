@@ -78,6 +78,22 @@ class Turbo::StreamsChannelTest < ActionCable::Channel::TestCase
     end
   end
 
+  test "broadcasting refresh now" do
+    Turbo.with_request_id("123") do
+      assert_broadcast_on "stream", turbo_stream_refresh_tag(request_id: nil) do
+        Turbo::StreamsChannel.broadcast_refresh_to "stream", request_id: nil
+      end
+
+      assert_broadcast_on "stream", turbo_stream_refresh_tag(request_id: "123") do
+        Turbo::StreamsChannel.broadcast_refresh_to "stream"
+      end
+
+      assert_broadcast_on "stream", turbo_stream_refresh_tag(request_id: "456", refresh: "morph") do
+        Turbo::StreamsChannel.broadcast_refresh_to "stream", request_id: "456", refresh: "morph"
+      end
+    end
+  end
+
   test "broadcasting action now" do
     options = { partial: "messages/message", locals: { message: "hello!" } }
 
@@ -188,30 +204,36 @@ class Turbo::StreamsChannelTest < ActionCable::Channel::TestCase
   end
 
   test "broadcasting refresh later is debounced" do
-    assert_broadcast_on "stream", turbo_stream_refresh_tag do
-      assert_broadcasts("stream", 1) do
-        perform_enqueued_jobs do
-          Turbo::StreamsChannel.broadcast_refresh_later_to "stream"
+    with_production_debouncer do
+      assert_broadcast_on "stream", turbo_stream_refresh_tag do
+        assert_broadcasts("stream", 1) do
+          perform_enqueued_jobs do
+            Turbo::StreamsChannel.broadcast_refresh_later_to "stream"
 
-          Turbo::StreamsChannel.refresh_debouncer_for("stream").wait
+            Turbo::StreamsChannel.refresh_debouncer_for("stream").wait
+          end
         end
       end
     end
   end
 
   test "broadcasting refresh later is debounced considering the current request id" do
-    assert_broadcasts("stream", 2) do
-      perform_enqueued_jobs do
-        assert_broadcast_on "stream", turbo_stream_refresh_tag("request-id": "123") do
-          assert_broadcast_on "stream", turbo_stream_refresh_tag("request-id": "456") do
-            Turbo.current_request_id = "123"
-            3.times { Turbo::StreamsChannel.broadcast_refresh_later_to "stream" }
+    with_production_debouncer do
+      assert_broadcasts("stream", 2) do
+        perform_enqueued_jobs do
+          assert_broadcast_on "stream", turbo_stream_refresh_tag("request-id": "123") do
+            assert_broadcast_on "stream", turbo_stream_refresh_tag("request-id": "456") do
+              Turbo.current_request_id = "123"
+              3.times { Turbo::StreamsChannel.broadcast_refresh_later_to "stream" }
 
-            Turbo.current_request_id = "456"
-            3.times { Turbo::StreamsChannel.broadcast_refresh_later_to "stream" }
+              Turbo.current_request_id = "456"
+              3.times { Turbo::StreamsChannel.broadcast_refresh_later_to "stream" }
 
-            Turbo::StreamsChannel.refresh_debouncer_for("stream", request_id: "123").wait
-            Turbo::StreamsChannel.refresh_debouncer_for("stream", request_id: "456").wait
+              debouncer_123 = Turbo::StreamsChannel.refresh_debouncer_for("stream", request_id: "123")
+              debouncer_456 = Turbo::StreamsChannel.refresh_debouncer_for("stream", request_id: "456")
+              debouncer_123.wait
+              debouncer_456.wait
+            end
           end
         end
       end

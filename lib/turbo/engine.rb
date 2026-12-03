@@ -18,43 +18,17 @@ module Turbo
 
     # If the parent application does not use Active Job, app/jobs cannot
     # be eager loaded, because it references the ActiveJob constant.
-    #
-    # When turbo-rails depends on Rails 7 or above, the entire block can be
-    # reduced to
-    #
-    #   unless defined?(ActiveJob)
-    #     Rails.autoloaders.once.do_not_eager_load("#{root}/app/jobs")
-    #   end
-    #
     initializer "turbo.no_active_job", before: :set_eager_load_paths do
       unless defined?(ActiveJob)
-        if Rails.autoloaders.zeitwerk_enabled?
-          Rails.autoloaders.once.do_not_eager_load("#{root}/app/jobs")
-        else
-          # This else branch only runs in Rails 6.x + classic mode.
-          config.eager_load_paths.delete("#{root}/app/jobs")
-        end
+        Rails.autoloaders.once.do_not_eager_load("#{root}/app/jobs")
       end
     end
 
     # If the parent application does not use Action Cable, app/channels cannot
     # be eager loaded, because it references the ActionCable constant.
-    #
-    # When turbo-rails depends on Rails 7 or above, the entire block can be
-    # reduced to
-    #
-    #   unless defined?(ActionCable)
-    #     Rails.autoloaders.once.do_not_eager_load("#{root}/app/channels")
-    #   end
-    #
     initializer "turbo.no_action_cable", before: :set_eager_load_paths do
       unless defined?(ActionCable)
-        if Rails.autoloaders.zeitwerk_enabled?
-          Rails.autoloaders.once.do_not_eager_load("#{root}/app/channels")
-        else
-          # This else branch only runs in Rails 6.x + classic mode.
-          config.eager_load_paths.delete("#{root}/app/channels")
-        end
+        Rails.autoloaders.once.do_not_eager_load("#{root}/app/channels")
       end
     end
 
@@ -121,6 +95,9 @@ module Turbo
       ActiveSupport.on_load(:active_support_test_case) do
         require "turbo/test_assertions"
         include Turbo::TestAssertions
+
+        # Use ImmediateDebouncer in tests to prevent flaky tests from background threads
+        Turbo::ThreadDebouncer.debouncer_class = Turbo::ImmediateDebouncer
       end
 
       ActiveSupport.on_load(:action_cable) do
@@ -140,7 +117,7 @@ module Turbo
     end
 
     initializer "turbo.integration_test_request_encoding" do
-      ActiveSupport.on_load(:action_dispatch_integration_test) do
+      ActiveSupport.on_load(:action_dispatch_integration_test, run_once: true) do
         # Support `as: :turbo_stream`. Public `register_encoder` API is a little too strict.
         class ActionDispatch::RequestEncoder
           class TurboStreamEncoder < IdentityEncoder

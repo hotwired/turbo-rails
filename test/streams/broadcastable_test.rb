@@ -151,15 +151,34 @@ class Turbo::BroadcastableTest < ActionCable::Channel::TestCase
     end
   end
 
+  test "broadcasting refresh now forwards attributes" do
+    assert_broadcast_on @message.to_gid_param, turbo_stream_refresh_tag(method: :morph, scroll: :preserve) do
+      @message.broadcast_refresh method: :morph, scroll: :preserve
+    end
+  end
+
   test "broadcasting refresh later is debounced" do
-    assert_broadcast_on @message.to_gid_param, turbo_stream_refresh_tag do
-      assert_broadcasts(@message.to_gid_param, 1) do
-        perform_enqueued_jobs do
-          assert_no_changes -> { Thread.current.keys.size } do
-            # Not leaking thread variables once the debounced code executes
-            3.times { @message.broadcast_refresh_later }
-            Turbo::StreamsChannel.refresh_debouncer_for(@message).wait
+    with_production_debouncer do
+      assert_broadcast_on @message.to_gid_param, turbo_stream_refresh_tag do
+        assert_broadcasts(@message.to_gid_param, 1) do
+          perform_enqueued_jobs do
+            assert_no_changes -> { Thread.current.keys.size } do
+              # Not leaking thread variables once the debounced code executes
+              3.times { @message.broadcast_refresh_later }
+              Turbo::StreamsChannel.refresh_debouncer_for(@message).wait
+            end
           end
+        end
+      end
+    end
+  end
+
+  test "broadcasting refresh later forwards attributes" do
+    with_production_debouncer do
+      assert_broadcast_on @message.to_gid_param, turbo_stream_refresh_tag(method: :morph, scroll: :preserve) do
+        perform_enqueued_jobs do
+          @message.broadcast_refresh_later method: :morph, scroll: :preserve
+          Turbo::StreamsChannel.refresh_debouncer_for(@message).wait
         end
       end
     end
@@ -265,6 +284,14 @@ class Turbo::BroadcastableTest < ActionCable::Channel::TestCase
     @profile = Users::Profile.new(id: 1, name: "Ryan")
     assert_broadcast_on @profile.to_param, turbo_stream_action_tag("replace", target: "message_1", template: "Goodbye!") do
       @message.broadcast_render_to @profile
+    end
+  end
+
+  test "locals with nil value are not stripped before rendering partial" do
+    assert_broadcast_on @message.to_gid_param,
+      turbo_stream_action_tag("replace", target: "message_1",
+        template: ApplicationController.render(formats: [:html], partial: "messages/message", locals: { message: nil })) do
+      @message.broadcast_replace partial: "messages/message", locals: { message: nil }
     end
   end
 
@@ -523,7 +550,7 @@ class Turbo::SuppressingBroadcastsTest < ActionCable::Channel::TestCase
   setup { @message = Message.new(id: 1, content: "Hello!") }
 
   test "suppressing broadcasting remove to stream now" do
-    assert_no_broadcasts_when_suppressing do
+    assert_no_broadcasts_when_suppressing "stream" do
       @message.broadcast_remove_to "stream"
     end
   end
@@ -535,13 +562,13 @@ class Turbo::SuppressingBroadcastsTest < ActionCable::Channel::TestCase
   end
 
   test "suppressing broadcasting replace to stream now" do
-    assert_no_broadcasts_when_suppressing do
+    assert_no_broadcasts_when_suppressing "stream" do
       @message.broadcast_replace_to "stream"
     end
   end
 
   test "suppressing broadcasting replace to stream later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing "stream" do
       @message.broadcast_replace_later_to "stream"
     end
   end
@@ -553,19 +580,19 @@ class Turbo::SuppressingBroadcastsTest < ActionCable::Channel::TestCase
   end
 
   test "suppressing broadcasting replace later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing do
       @message.broadcast_replace_later
     end
   end
 
   test "suppressing broadcasting update to stream now" do
-    assert_no_broadcasts_when_suppressing do
+    assert_no_broadcasts_when_suppressing "stream" do
       @message.broadcast_update_to "stream"
     end
   end
 
   test "suppressing broadcasting update to stream later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing "stream" do
       @message.broadcast_update_later_to "stream"
     end
   end
@@ -577,31 +604,31 @@ class Turbo::SuppressingBroadcastsTest < ActionCable::Channel::TestCase
   end
 
   test "suppressing broadcasting update later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing do
       @message.broadcast_update_later
     end
   end
 
   test "suppressing broadcasting before to stream now" do
-    assert_no_broadcasts_when_suppressing do
+    assert_no_broadcasts_when_suppressing "stream" do
       @message.broadcast_before_to "stream", target: "message_1"
     end
   end
 
   test "suppressing broadcasting after to stream now" do
-    assert_no_broadcasts_when_suppressing do
+    assert_no_broadcasts_when_suppressing "stream" do
       @message.broadcast_after_to "stream", target: "message_1"
     end
   end
 
   test "suppressing broadcasting append to stream now" do
-    assert_no_broadcasts_when_suppressing do
+    assert_no_broadcasts_when_suppressing "stream" do
       @message.broadcast_append_to "stream"
     end
   end
 
   test "suppressing broadcasting append to stream later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing "stream" do
       @message.broadcast_append_later_to "stream"
     end
   end
@@ -613,31 +640,31 @@ class Turbo::SuppressingBroadcastsTest < ActionCable::Channel::TestCase
   end
 
   test "suppressing broadcasting append later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing do
       @message.broadcast_append_later
     end
   end
 
   test "suppressing broadcasting prepend to stream now" do
-    assert_no_broadcasts_when_suppressing do
+    assert_no_broadcasts_when_suppressing "stream" do
       @message.broadcast_prepend_to "stream"
     end
   end
 
   test "suppressing broadcasting prepend to stream later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing "stream" do
       @message.broadcast_prepend_later_to "stream"
     end
   end
 
   test "suppressing broadcasting refresh to stream now" do
-    assert_no_broadcasts_when_suppressing do
+    assert_no_broadcasts_when_suppressing "stream" do
       @message.broadcast_refresh_to "stream"
     end
   end
 
   test "suppressing broadcasting refresh to stream later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing "stream" do
       @message.broadcast_refresh_later_to "stream"
     end
   end
@@ -649,19 +676,19 @@ class Turbo::SuppressingBroadcastsTest < ActionCable::Channel::TestCase
   end
 
   test "suppressing broadcasting prepend later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing do
       @message.broadcast_prepend_later
     end
   end
 
   test "suppressing broadcasting action to stream now" do
-    assert_no_broadcasts_when_suppressing do
+    assert_no_broadcasts_when_suppressing "stream" do
       @message.broadcast_action_to "stream", action: "prepend"
     end
   end
 
   test "suppressing broadcasting action to stream later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing "stream" do
       @message.broadcast_action_later_to "stream", action: "prepend"
     end
   end
@@ -673,7 +700,7 @@ class Turbo::SuppressingBroadcastsTest < ActionCable::Channel::TestCase
   end
 
   test "suppressing broadcasting action later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing do
       @message.broadcast_action_later action: "prepend"
     end
   end
@@ -685,36 +712,34 @@ class Turbo::SuppressingBroadcastsTest < ActionCable::Channel::TestCase
   end
 
   test "suppressing broadcast render later" do
-    assert_no_broadcasts_later_when_supressing do
+    assert_no_broadcasts_later_when_suppressing do
       @message.broadcast_render_later
     end
   end
 
   test "suppressing broadcast render to stream now" do
-    @profile = Users::Profile.new(id: 1, name: "Ryan")
     assert_no_broadcasts_when_suppressing do
-      @message.broadcast_render_to @profile
+      @message.broadcast_render_to "stream"
     end
   end
 
   test "suppressing broadcast render to stream later" do
-    @profile = Users::Profile.new(id: 1, name: "Ryan")
-    assert_no_broadcasts_later_when_supressing do
-      @message.broadcast_render_to @profile
+    assert_no_broadcasts_later_when_suppressing do
+      @message.broadcast_render_later_to "stream"
     end
   end
 
   private
-    def assert_no_broadcasts_when_suppressing
-      assert_no_broadcasts @message.to_gid_param do
+    def assert_no_broadcasts_when_suppressing(stream = @message.to_gid_param)
+      assert_no_broadcasts stream do
         Message.suppressing_turbo_broadcasts do
           yield
         end
       end
     end
 
-    def assert_no_broadcasts_later_when_supressing
-      assert_no_broadcasts_when_suppressing do
+    def assert_no_broadcasts_later_when_suppressing(stream = @message.to_gid_param)
+      assert_no_broadcasts_when_suppressing stream do
         assert_no_enqueued_jobs do
           yield
         end

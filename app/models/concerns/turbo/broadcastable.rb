@@ -311,7 +311,7 @@ module Turbo::Broadcastable
   def broadcast_before_to(*streamables, target: nil, targets: nil, **rendering)
     raise ArgumentError, "at least one of target or targets is required" unless target || targets
 
-    Turbo::StreamsChannel.broadcast_before_to(*streamables, **extract_options_and_add_target(rendering.merge(target: target, targets: targets)))
+    Turbo::StreamsChannel.broadcast_before_to(*streamables, **extract_options_and_add_target(rendering.merge(target: target, targets: targets))) unless suppressed_turbo_broadcasts?
   end
 
   # Insert a rendering of this broadcastable model after the target identified by it's dom id passed as <tt>target</tt>
@@ -329,7 +329,7 @@ module Turbo::Broadcastable
   def broadcast_after_to(*streamables, target: nil, targets: nil, **rendering)
     raise ArgumentError, "at least one of target or targets is required" unless target || targets
 
-    Turbo::StreamsChannel.broadcast_after_to(*streamables, **extract_options_and_add_target(rendering.merge(target: target, targets: targets)))
+    Turbo::StreamsChannel.broadcast_after_to(*streamables, **extract_options_and_add_target(rendering.merge(target: target, targets: targets))) unless suppressed_turbo_broadcasts?
   end
 
   # Append a rendering of this broadcastable model to the target identified by it's dom id passed as <tt>target</tt>
@@ -378,13 +378,13 @@ module Turbo::Broadcastable
   #
   #   # Sends <turbo-stream action="refresh"></turbo-stream> to the stream named "identity:2:clearances"
   #   clearance.broadcast_refresh_to examiner.identity, :clearances
-  def broadcast_refresh_to(*streamables)
-    Turbo::StreamsChannel.broadcast_refresh_to(*streamables) unless suppressed_turbo_broadcasts?
+  def broadcast_refresh_to(*streamables, **attributes)
+    Turbo::StreamsChannel.broadcast_refresh_to(*streamables, **attributes) unless suppressed_turbo_broadcasts?
   end
 
   #  Same as <tt>#broadcast_refresh_to</tt>, but the designated stream is automatically set to the current model.
-  def broadcast_refresh
-    broadcast_refresh_to self
+  def broadcast_refresh(**attributes)
+    broadcast_refresh_to self, **attributes
   end
 
   # Broadcast a named <tt>action</tt>, allowing for dynamic dispatch, instead of using the concrete action methods. Examples:
@@ -442,13 +442,13 @@ module Turbo::Broadcastable
   end
 
   #  Same as <tt>broadcast_refresh_to</tt> but run asynchronously via a <tt>Turbo::Streams::BroadcastJob</tt>.
-  def broadcast_refresh_later_to(*streamables)
-    Turbo::StreamsChannel.broadcast_refresh_later_to(*streamables, request_id: Turbo.current_request_id) unless suppressed_turbo_broadcasts?
+  def broadcast_refresh_later_to(*streamables, **attributes)
+    Turbo::StreamsChannel.broadcast_refresh_later_to(*streamables, request_id: Turbo.current_request_id, **attributes) unless suppressed_turbo_broadcasts?
   end
 
   #  Same as <tt>#broadcast_refresh_later_to</tt>, but the designated stream is automatically set to the current model.
-  def broadcast_refresh_later
-    broadcast_refresh_later_to self
+  def broadcast_refresh_later(**attributes)
+    broadcast_refresh_later_to self, **attributes
   end
 
   # Same as <tt>broadcast_action_to</tt> but run asynchronously via a <tt>Turbo::Streams::BroadcastJob</tt>.
@@ -518,7 +518,7 @@ module Turbo::Broadcastable
       options.tap do |o|
         # Add the current instance into the locals with the element name (which is the un-namespaced name)
         # as the key. This parallels how the ActionView::ObjectRenderer would create a local variable.
-        o[:locals] = (o[:locals] || {}).reverse_merge(model_name.element.to_sym => self).compact
+        o[:locals] = (o[:locals] || {}).reverse_merge(model_name.element.to_sym => self)
 
         if o[:html] || o[:partial]
           return o

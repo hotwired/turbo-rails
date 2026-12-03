@@ -120,10 +120,23 @@ class BroadcastsTest < ApplicationSystemTestCase
     assert_no_text original.content
   end
 
+  test "the turbo-cable-stream-source stays connected through a morph refresh" do
+    message = Message.create!(content: "original content")
+
+    visit message_path(message)
+    assert_turbo_cable_stream_source message, connected: true
+
+    message.update!(content: "refreshed content")
+    message.broadcast_refresh
+
+    assert_text message.content
+    assert_turbo_cable_stream_source message, connected: true
+  end
+
   private
 
   def reconnect_cable_stream_source(from:, to:)
-    cable_stream_source = find("turbo-cable-stream-source[signed-stream-name=#{signed_stream_name(from)}]")
+    cable_stream_source = find(:turbo_cable_stream_source, signed_stream_name: from)
 
     cable_stream_source.execute_script <<~JS, signed_stream_name(to)
       this.setAttribute("signed-stream-name", arguments[0])
