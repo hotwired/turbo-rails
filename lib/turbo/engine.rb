@@ -80,7 +80,13 @@ module Turbo
     initializer "turbo.renderer" do
       ActionController::Renderers.add :turbo_stream do |turbo_streams_html, options|
         self.content_type = Mime[:turbo_stream] if media_type.nil?
-        turbo_streams_html
+        if options[:layout]
+          # The stream body is already rendered markup.
+          html = Array(turbo_streams_html).join.html_safe
+          render_to_string(html: html, formats: [:turbo_stream], **options.slice(:layout, :locals, :assigns, :variant, :variants))
+        else
+          turbo_streams_html
+        end
       end
     end
 

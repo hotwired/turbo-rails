@@ -12,6 +12,30 @@ class Turbo::StreamsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "inline turbo streams render with an explicit layout" do
+    { default: "layout", named: "named-layout" }.each do |layout, target|
+      get inline_stream_path(layout: layout), as: :turbo_stream
+
+      assert_equal Mime[:turbo_stream].to_s, response.media_type
+      assert_turbo_stream action: :update, target: target do |stream|
+        if layout == :named
+          assert_equal "<template>Named layout from assigns</template>", stream.children.to_html
+        end
+      end
+      assert_turbo_stream action: :append, target: "messages"
+      assert_turbo_stream action: :remove, target: "stale-message" if layout == :named
+    end
+  end
+
+  test "inline turbo streams do not render with layout omitted or false" do
+    [nil, "disabled"].each do |layout|
+      get inline_stream_path(layout: layout), as: :turbo_stream
+
+      assert_no_turbo_stream action: :update, target: "layout"
+      assert_turbo_stream action: :append, target: "messages"
+    end
+  end
+
   test "show all turbo actions" do
     message_1, message_5 = Message.create!([{ id: 1, content: "My message" }, { id: 5, content: "OLLA!" }])
 
