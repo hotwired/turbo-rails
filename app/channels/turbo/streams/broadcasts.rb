@@ -1,7 +1,11 @@
 # Provides the broadcast actions in synchronous and asynchronous form for the <tt>Turbo::StreamsChannel</tt>.
 # See <tt>Turbo::Broadcastable</tt> for the user-facing API that invokes these methods with most of the paperwork filled out already.
 #
-# Can be used directly using something like <tt>Turbo::StreamsChannel.broadcast_remove_to :entries, target: 1</tt>.
+# For example, a view that subscribes with <tt>turbo_stream_from @todo</tt> can receive this broadcast from a controller or job:
+#
+#   Turbo::StreamsChannel.broadcast_remove_to todo, target: todo
+#
+# The first argument identifies the same stream as the subscription. The <tt>target:</tt> record identifies the element with ID <tt>dom_id(todo)</tt>.
 module Turbo::Streams::Broadcasts
   include Turbo::Streams::ActionHelper
 
