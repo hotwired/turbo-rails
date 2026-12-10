@@ -133,6 +133,75 @@ class BroadcastsTest < ApplicationSystemTestCase
     assert_turbo_cable_stream_source message, connected: true
   end
 
+  test "a turbo-cable-stream-source connects when an identical one is already connected" do
+    visit messages_path
+    assert_turbo_cable_stream_source "messages", connected: true
+
+    original = find(:turbo_cable_stream_source, "messages")
+    original.execute_script <<~JS
+      const duplicate = this.cloneNode()
+      duplicate.removeAttribute("connected")
+      duplicate.id = "duplicate"
+      this.after(duplicate)
+    JS
+    connect_turbo_cable_stream_sources
+
+    assert_turbo_cable_stream_source "messages", connected: true, count: 2
+    original.execute_script "this.remove()"
+    find(:turbo_cable_stream_source, "messages", id: "duplicate").execute_script <<~JS
+      const another = this.cloneNode()
+      another.removeAttribute("connected")
+      another.id = "another"
+      this.after(another)
+    JS
+
+    assert_turbo_cable_stream_source "messages", id: "duplicate", connected: true
+    assert_turbo_cable_stream_source "messages", id: "another", connected: true
+    assert_broadcasts_text "Message 1", to: :messages do |text, target|
+      Message.create(content: text).broadcast_append_to(target)
+    end
+  end
+
+  test "a turbo-cable-stream-source connects when an identical one was removed before subscribing" do
+    visit messages_path
+    assert_turbo_cable_stream_source "messages", connected: true
+
+    original = find(:turbo_cable_stream_source, "messages")
+    original.execute_script <<~JS
+      const removed = this.cloneNode()
+      removed.removeAttribute("connected")
+      this.after(removed)
+      removed.remove()
+    JS
+    assert_equal 2, original.evaluate_script(<<~JS)
+      this.subscription.consumer.subscriptions.findAll(this.subscription.identifier).length
+    JS
+    original.execute_script <<~JS
+      const later = this.cloneNode()
+      later.removeAttribute("connected")
+      later.id = "later"
+      this.remove()
+      document.body.append(later)
+    JS
+
+    assert_turbo_cable_stream_source "messages", id: "later", connected: true
+  end
+
+  test "a turbo-cable-stream-source ignores a stale connected attribute on an identical one" do
+    visit messages_path
+
+    find(:turbo_cable_stream_source, "messages").execute_script <<~JS
+      const stale = this.cloneNode()
+      stale.setAttribute("signed-stream-name", "rejected")
+      const duplicate = stale.cloneNode()
+      duplicate.removeAttribute("connected")
+      this.after(stale, duplicate)
+    JS
+
+    assert_turbo_cable_stream_source "rejected", connected: true, count: 1
+    assert_turbo_cable_stream_source "rejected", connected: false, count: 1
+  end
+
   private
 
   def reconnect_cable_stream_source(from:, to:)

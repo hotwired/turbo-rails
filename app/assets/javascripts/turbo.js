@@ -5419,6 +5419,8 @@ function walk(obj) {
   }, {});
 }
 
+const confirmedSubscriptions = new WeakSet;
+
 class TurboCableStreamSourceElement extends HTMLElement {
   static observedAttributes=[ "channel", "signed-stream-name" ];
   constructor() {
@@ -5427,11 +5429,24 @@ class TurboCableStreamSourceElement extends HTMLElement {
   }
   async connectedCallback() {
     connectStreamSource(this);
+    const element = this;
     this.subscription = await subscribeTo(this.channel, {
       received: this.dispatchMessageEvent.bind(this),
-      connected: this.subscriptionConnected.bind(this),
-      disconnected: this.subscriptionDisconnected.bind(this)
+      connected(data) {
+        confirmedSubscriptions.add(this);
+        element.subscriptionConnected(data);
+      },
+      disconnected(data) {
+        confirmedSubscriptions.delete(this);
+        element.subscriptionDisconnected(data);
+      }
     });
+    if (this.#sharesConfirmedSubscription) {
+      confirmedSubscriptions.add(this.subscription);
+      if (this.isConnected) this.subscriptionConnected({
+        reconnected: false
+      });
+    }
   }
   disconnectedCallback() {
     disconnectStreamSource(this);
@@ -5466,6 +5481,11 @@ class TurboCableStreamSourceElement extends HTMLElement {
         ...this.dataset
       })
     };
+  }
+  get #sharesConfirmedSubscription() {
+    const {consumer: consumer, identifier: identifier} = this.subscription;
+    const peers = identifier && consumer?.subscriptions?.findAll?.(identifier) || [];
+    return peers.some(subscription => confirmedSubscriptions.has(subscription));
   }
   #preserveConnectedAttribute=event => {
     if (event.target === this && event.detail.attributeName === "connected") {
