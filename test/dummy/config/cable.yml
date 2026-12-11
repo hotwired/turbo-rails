@@ -2,7 +2,7 @@ development:
   adapter: async
 
 test:
-  adapter: inline
+  adapter: <%= ENV.fetch("TURBO_TEST_CABLE_ADAPTER", "inline") %>
 
 production:
   adapter: redis
