@@ -78,15 +78,19 @@ module Turbo
     end
 
     initializer "turbo.renderer" do
+      # Starting with Rails 8, Action View adds implicit layouts only when rendering a template.
+      render_stream_layouts = Rails.gem_version >= Gem::Version.new("8.0")
+
       ActionController::Renderers.add :turbo_stream do |turbo_streams_html, options|
         self.content_type = Mime[:turbo_stream] if media_type.nil?
-        if options[:layout]
-          # The stream body is already rendered markup.
-          html = Array(turbo_streams_html).join.html_safe
-          render_to_string(html: html, formats: [:turbo_stream], **options.slice(:layout, :locals, :assigns, :variant, :variants))
-        else
-          turbo_streams_html
-        end
+        next turbo_streams_html unless render_stream_layouts && turbo_streams_html && options[:layout]
+
+        # The renderer already sends these chunks as HTML, including plain strings.
+        render_to_string(
+          html: Array(turbo_streams_html).join("").html_safe,
+          formats: options[:formats] || [ :turbo_stream ],
+          **options.slice(:layout, :locals, :assigns, :locale, :handlers, :variant, :variants)
+        )
       end
     end
 
