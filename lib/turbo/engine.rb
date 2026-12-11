@@ -91,7 +91,7 @@ module Turbo
       end
     end
 
-    initializer "turbo.test_assertions" do |app|
+    initializer "turbo.test_assertions" do
       ActiveSupport.on_load(:active_support_test_case) do
         require "turbo/test_assertions"
         include Turbo::TestAssertions
@@ -100,16 +100,15 @@ module Turbo
         Turbo::ThreadDebouncer.debouncer_class = Turbo::ImmediateDebouncer
       end
 
-      app.config.after_initialize do
-        if defined?(ActiveJob) && defined?(ActionCable) && app.config.respond_to?(:action_cable)
-          ActiveSupport.on_load(:active_support_test_case) do
-            require "turbo/broadcastable/test_helper"
+      config.after_initialize do |app|
+        next unless defined?(ActiveJob) && defined?(ActionCable) && app.config.respond_to?(:action_cable)
 
-            # The helper swaps the server's adapter for the duration of a test.
-            if ActionCable.server.config.cable&.fetch("adapter", nil) == "test"
-              include Turbo::Broadcastable::TestHelper
-            end
-          end
+        ActiveSupport.on_load(:active_support_test_case) do
+          require "turbo/broadcastable/test_helper"
+
+          # The helper swaps the server's adapter for the duration of a test.
+          configured_adapter = ActionCable.server.config.cable&.fetch("adapter", nil)
+          include Turbo::Broadcastable::TestHelper if configured_adapter == "test"
         end
       end
 
