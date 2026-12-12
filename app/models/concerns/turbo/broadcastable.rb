@@ -55,8 +55,9 @@
 #   end
 #
 # If you want to render a renderable object you can use the +renderable:+ option.
-# For <tt>_later</tt> broadcasts, Active Job must be able to serialize the renderable. To build a component
-# inside the job, render it from a partial and pass its inputs as serializable locals.
+# For <tt>_later</tt> broadcasts, Active Job must be able to serialize the renderable. You can register a
+# {custom serializer}[https://guides.rubyonrails.org/active_job_basics.html#add-custom-types-by-defining-serializers]
+# for the component or pass serializable locals to a partial that builds and renders it in the job.
 #
 #   class Message < ApplicationRecord
 #     belongs_to :user
