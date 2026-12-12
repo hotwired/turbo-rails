@@ -27,8 +27,7 @@ module Turbo::FramesHelper
   #   <%= turbo_frame_tag [user_id, "tray"], src: tray_path(tray) %>
   #   # => <turbo-frame id="1_tray" src="http://example.com/trays/1"></turbo-frame>
   #
-  # The +turbo_frame_tag+ helper will convert the arguments it receives to their
-  # +dom_id+ if applicable to easily generate unique ids for Turbo Frames:
+  # For a record or model class, the frame id comes from +dom_id+. The second argument is an optional prefix.
   #
   #   <%= turbo_frame_tag(Article.find(1)) %>
   #   # => <turbo-frame id="article_1"></turbo-frame>
@@ -38,6 +37,13 @@ module Turbo::FramesHelper
   #
   #   <%= turbo_frame_tag(Article.find(1), "comments") %>
   #   # => <turbo-frame id="comments_article_1"></turbo-frame>
+  #
+  # To combine multiple records in a frame id, pass their +dom_id+ values as an array.
+  #
+  #   <%= turbo_frame_tag [dom_id(article), dom_id(comment)] %>
+  #   # => <turbo-frame id="article_1_comment_2"></turbo-frame>
+  #
+  # On Rails 8.1 and later, you can also use <tt>turbo_frame_tag(dom_target(article, comment))</tt>.
   def turbo_frame_tag(*ids, src: nil, target: nil, **attributes, &block)
     id = ids.first.respond_to?(:to_key) || ids.first.is_a?(Class) ? ActionView::RecordIdentifier.dom_id(*ids) : ids.join('_')
     src = url_for(src) if src.present?
