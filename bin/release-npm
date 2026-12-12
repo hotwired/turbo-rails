@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+set -e
+
+version="${npm_package_version:?Missing npm package version}"
+
+# Ignore build metadata when selecting the dist tag.
+case "${version%%+*}" in
+  *-*) tag=beta ;;
+  *) tag=latest ;;
+esac
+
+yarn publish --new-version "$version" --tag "$tag"
+git commit -am "$npm_package_name v$version"
+git push
