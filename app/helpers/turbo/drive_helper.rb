@@ -93,5 +93,15 @@ module Turbo::DriveHelper
     raise ArgumentError, "Invalid scroll option '#{scroll}'" unless scroll.to_sym.in?(%i[ reset preserve ])
     tag.meta(name: "turbo-refresh-scroll", content: scroll)
   end
+
+  # Disable hover prefetching for links on this page.
+  def turbo_disables_prefetch
+    provide :head, turbo_disables_prefetch_tag
+  end
+
+  # See +turbo_disables_prefetch+.
+  def turbo_disables_prefetch_tag
+    tag.meta(name: "turbo-prefetch", content: "false")
+  end
 end
 

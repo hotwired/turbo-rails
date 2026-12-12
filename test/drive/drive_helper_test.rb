@@ -21,6 +21,11 @@ class Turbo::DriveHelperTest < ActionDispatch::IntegrationTest
     get trays_path
     assert_select "head meta[name=turbo-view-transition][content=true]", count: 1
   end
+
+  test "disabling link prefetching" do
+    get trays_path
+    assert_select "head meta[name=turbo-prefetch][content=false]", count: 1
+  end
 end
 
 class Turbo::DriverHelperUnitTest < ActionView::TestCase
