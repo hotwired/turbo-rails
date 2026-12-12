@@ -17,14 +17,35 @@ class Turbo::DriveHelperTest < ActionDispatch::IntegrationTest
     assert_match(/<meta name="turbo-refresh-scroll" content="preserve">/, @response.body)
   end
 
-  test "opting out of the default prefetch" do
+  test "enabling view transitions" do
     get trays_path
-    assert_match(/<meta name="turbo-prefetch" content="false">/, @response.body)
+    assert_select "head meta[name=turbo-view-transition][content=true]", count: 1
+  end
+
+  test "disabling link prefetching" do
+    get trays_path
+    assert_select "head meta[name=turbo-prefetch][content=false]", count: 1
   end
 end
 
 class Turbo::DriverHelperUnitTest < ActionView::TestCase
   include Turbo::DriveHelper
+
+  test "accepts valid Symbol and String method values" do
+    [ :replace, "replace", :morph, "morph" ].each do |method|
+      assert_dom_equal <<~HTML, turbo_refresh_method_tag(method)
+        <meta name="turbo-refresh-method" content="#{method}">
+      HTML
+    end
+  end
+
+  test "accepts valid Symbol and String scroll values" do
+    [ :reset, "reset", :preserve, "preserve" ].each do |scroll|
+      assert_dom_equal <<~HTML, turbo_refresh_scroll_tag(scroll)
+        <meta name="turbo-refresh-scroll" content="#{scroll}">
+      HTML
+    end
+  end
 
   test "validate turbo refresh values" do
     assert_raises ArgumentError do

@@ -14,6 +14,8 @@ class Turbo::FrameRequestControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "head", count: 1
     assert_select "meta[name=test][content=present]"
+    assert_select "meta[name=csrf-param]"
+    assert_select "meta[name=csrf-token]"
   end
 
   test "frame request layout can be overridden" do
@@ -53,4 +55,46 @@ class Turbo::FrameRequestControllerTest < ActionDispatch::IntegrationTest
     ensure
       ApplicationController.view_paths = previous_view_paths
     end
+end
+
+class Turbo::FrameRequestViewTest < ActionView::TestCase
+  test "supports rendering context without request object" do
+    @rendered = ApplicationController.render(template: "trays/show")
+
+    assert_dom "html" do |html|
+      assert_dom html, "head" do |head|
+        assert_dom head, "title", text: "Dummy"
+        assert_dom head, "script"
+      end
+      assert_dom html, "body:not(.turbo-native)" do |body|
+        assert_dom body, "turbo-frame#tray"
+      end
+    end
+  end
+
+  class Turbo::TestAssertions::FrameTest < ActionDispatch::IntegrationTest
+    test "assert_turbo_frame passes with matching frame" do
+      get tray_path(id: 1)
+      assert_turbo_frame "tray"
+    end
+
+    test "assert_turbo_frame fails without matching frame" do
+      get tray_path(id: 1)
+      assert_raises Minitest::Assertion do
+        assert_turbo_frame "missing"
+      end
+    end
+
+    test "assert_no_turbo_frame fails with matching frame" do
+      get tray_path(id: 1)
+      assert_raises Minitest::Assertion do
+        assert_no_turbo_frame "tray"
+      end
+    end
+
+    test "assert_no_turbo_frame fails without matching frame" do
+      get tray_path(id: 1)
+      assert_no_turbo_frame "missing"
+    end
+  end
 end

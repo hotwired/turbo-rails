@@ -11,12 +11,30 @@ class Turbo::ActionHelperTest < ActionCable::Channel::TestCase
     assert_equal stream, turbo_stream_action_tag("append", target: message)
   end
 
+  test "target is a model class" do
+    message = Message
+
+    stream = "<turbo-stream action=\"append\" target=\"new_message\"><template></template></turbo-stream>"
+
+    assert_equal stream, turbo_stream_action_tag("append", target: message)
+  end
+
   test "target passed as array of dom_id arguments" do
     message = Message.new(id: 1)
 
     stream = "<turbo-stream action=\"append\" target=\"special_message_1\"><template></template></turbo-stream>"
 
     assert_equal stream, turbo_stream_action_tag("append", target: [message, :special])
+  end
+
+  test "target uses custom to_a" do
+    klass = Class.new(Message) do
+      def to_a; raise "DO NOT CALL ME"; end
+      def self.name; "CustomToAClass"; end
+    end
+
+    stream = "<turbo-stream action=\"append\" target=\"new_custom_to_a_class\"><template></template></turbo-stream>"
+    assert_equal stream, turbo_stream_action_tag("append", target: klass.new)
   end
 
   test "no template" do

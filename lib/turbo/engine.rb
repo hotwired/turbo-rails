@@ -5,6 +5,7 @@ module Turbo
     isolate_namespace Turbo
     config.eager_load_namespaces << Turbo
     config.turbo = ActiveSupport::OrderedOptions.new
+    config.turbo.test_connect_after_actions = %i[visit]
     config.autoload_once_paths = %W(
       #{root}/app/channels
       #{root}/app/controllers
@@ -15,8 +16,20 @@ module Turbo
       #{root}/app/jobs
     )
 
+    # If the parent application does not use Active Job, app/jobs cannot
+    # be eager loaded, because it references the ActiveJob constant.
+    initializer "turbo.no_active_job", before: :set_eager_load_paths do
+      unless defined?(ActiveJob)
+        Rails.autoloaders.once.do_not_eager_load("#{root}/app/jobs")
+      end
+    end
+
+    # If the parent application does not use Action Cable, app/channels cannot
+    # be eager loaded, because it references the ActionCable constant.
     initializer "turbo.no_action_cable", before: :set_eager_load_paths do
-      config.eager_load_paths.delete("#{root}/app/channels") unless defined?(ActionCable)
+      unless defined?(ActionCable)
+        Rails.autoloaders.once.do_not_eager_load("#{root}/app/channels")
+      end
     end
 
     # If you don't want to precompile Turbo's assets (eg. because you're using webpack),
@@ -54,7 +67,9 @@ module Turbo
 
     initializer "turbo.broadcastable" do
       ActiveSupport.on_load(:active_record) do
-        include Turbo::Broadcastable
+        if defined?(ActiveJob)
+          include Turbo::Broadcastable
+        end
       end
     end
 
@@ -63,11 +78,19 @@ module Turbo
     end
 
     initializer "turbo.renderer" do
-      ActiveSupport.on_load(:action_controller) do
-        ActionController::Renderers.add :turbo_stream do |turbo_streams_html, options|
-          self.content_type = Mime[:turbo_stream] if media_type.nil?
-          turbo_streams_html
-        end
+      # Starting with Rails 8, Action View adds implicit layouts only when rendering a template.
+      render_stream_layouts = Rails.gem_version >= Gem::Version.new("8.0")
+
+      ActionController::Renderers.add :turbo_stream do |turbo_streams_html, options|
+        self.content_type = Mime[:turbo_stream] if media_type.nil?
+        next turbo_streams_html unless render_stream_layouts && turbo_streams_html && options[:layout]
+
+        # The renderer already sends these chunks as HTML, including plain strings.
+        render_to_string(
+          html: Array(turbo_streams_html).join("").html_safe,
+          formats: options[:formats] || [ :turbo_stream ],
+          **options.slice(:layout, :locals, :assigns, :locale, :handlers, :variant, :variants)
+        )
       end
     end
 
@@ -81,10 +104,22 @@ module Turbo
     initializer "turbo.test_assertions" do
       ActiveSupport.on_load(:active_support_test_case) do
         require "turbo/test_assertions"
-        require "turbo/broadcastable/test_helper"
-
         include Turbo::TestAssertions
-        include Turbo::Broadcastable::TestHelper
+
+        # Use ImmediateDebouncer in tests to prevent flaky tests from background threads
+        Turbo::ThreadDebouncer.debouncer_class = Turbo::ImmediateDebouncer
+      end
+
+      config.after_initialize do |app|
+        next unless defined?(ActiveJob) && defined?(ActionCable) && app.config.respond_to?(:action_cable)
+
+        ActiveSupport.on_load(:active_support_test_case) do
+          require "turbo/broadcastable/test_helper"
+
+          # The helper swaps the server's adapter for the duration of a test.
+          configured_adapter = ActionCable.server.config.cable&.fetch("adapter", nil)
+          include Turbo::Broadcastable::TestHelper if configured_adapter == "test"
+        end
       end
 
       ActiveSupport.on_load(:action_dispatch_integration_test) do
@@ -95,7 +130,7 @@ module Turbo
     end
 
     initializer "turbo.integration_test_request_encoding" do
-      ActiveSupport.on_load(:action_dispatch_integration_test) do
+      ActiveSupport.on_load(:action_dispatch_integration_test, run_once: true) do
         # Support `as: :turbo_stream`. Public `register_encoder` API is a little too strict.
         class ActionDispatch::RequestEncoder
           class TurboStreamEncoder < IdentityEncoder
@@ -104,6 +139,25 @@ module Turbo
           end
 
           @encoders[:turbo_stream] = TurboStreamEncoder.new
+        end
+      end
+    end
+
+    initializer "turbo.system_test_helper" do
+      ActiveSupport.on_load(:action_dispatch_system_test_case) do
+        require "turbo/system_test_helper"
+        include Turbo::SystemTestHelper
+      end
+    end
+
+    config.after_initialize do |app|
+      ActiveSupport.on_load(:action_dispatch_system_test_case) do
+        app.config.turbo.test_connect_after_actions.map do |method|
+          class_eval <<~RUBY, __FILE__, __LINE__ + 1
+            def #{method}(...)                                    # def visit(...)
+              super.tap { connect_turbo_cable_stream_sources }    #   super.tap { connect_turbo_cable_stream_sources }
+            end                                                   # end
+          RUBY
         end
       end
     end

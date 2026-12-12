@@ -48,10 +48,20 @@ module Turbo::DriveHelper
     tag.meta(name: "turbo-visit-control", content: "reload")
   end
 
+  # Opt the page into view transitions during Turbo Drive visits.
+  def turbo_enables_view_transitions
+    provide :head, turbo_enables_view_transitions_tag
+  end
+
+  # See +turbo_enables_view_transitions+.
+  def turbo_enables_view_transitions_tag
+    tag.meta(name: "turbo-view-transition", content: "true")
+  end
+
   # Configure how to handle page refreshes. A page refresh happens when
   # Turbo loads the current page again with a *replace* visit:
   #
-  # === Parameters:
+  # ==== Parameters:
   #
   # * <tt>method</tt> - Method to update the +<body>+ of the page
   #   during a page refresh. It can be one of:
@@ -64,7 +74,7 @@ module Turbo::DriveHelper
   #   * +reset:+: Resets scroll to the top, left corner. This is the default.
   #   * +preserve:+: Keeps the scroll.
   #
-  # === Example Usage:
+  # ==== Example Usage:
   #
   #   turbo_refreshes_with(method: :morph, scroll: :preserve)
   def turbo_refreshes_with(method: :replace, scroll: :reset)
@@ -74,23 +84,23 @@ module Turbo::DriveHelper
 
   # Configure method to perform page refreshes. See +turbo_refreshes_with+.
   def turbo_refresh_method_tag(method = :replace)
-    raise ArgumentError, "Invalid refresh option '#{method}'" unless method.in?(%i[ replace morph ])
+    raise ArgumentError, "Invalid refresh option '#{method}'" unless method.to_sym.in?(%i[ replace morph ])
     tag.meta(name: "turbo-refresh-method", content: method)
   end
 
   # Configure scroll strategy for page refreshes. See +turbo_refreshes_with+.
   def turbo_refresh_scroll_tag(scroll = :reset)
-    raise ArgumentError, "Invalid scroll option '#{scroll}'" unless scroll.in?(%i[ reset preserve ])
+    raise ArgumentError, "Invalid scroll option '#{scroll}'" unless scroll.to_sym.in?(%i[ reset preserve ])
     tag.meta(name: "turbo-refresh-scroll", content: scroll)
   end
 
-     # Disable InstantClick (prefetch).
-  def turbo_disable_prefetch
-    provide :head, turbo_disable_prefetch_tag
+  # Disable hover prefetching for links on this page.
+  def turbo_disables_prefetch
+    provide :head, turbo_disables_prefetch_tag
   end
 
-  # See +turbo_disable_prefetch+.
-  def turbo_disable_prefetch_tag
+  # See +turbo_disables_prefetch+.
+  def turbo_disables_prefetch_tag
     tag.meta(name: "turbo-prefetch", content: "false")
   end
 end
