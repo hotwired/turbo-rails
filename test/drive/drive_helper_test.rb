@@ -16,6 +16,11 @@ class Turbo::DriveHelperTest < ActionDispatch::IntegrationTest
     assert_match(/<meta name="turbo-refresh-method" content="morph">/, @response.body)
     assert_match(/<meta name="turbo-refresh-scroll" content="preserve">/, @response.body)
   end
+
+  test "enabling view transitions" do
+    get trays_path
+    assert_select "head meta[name=turbo-view-transition][content=true]", count: 1
+  end
 end
 
 class Turbo::DriverHelperUnitTest < ActionView::TestCase

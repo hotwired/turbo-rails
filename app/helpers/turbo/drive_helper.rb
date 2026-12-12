@@ -48,6 +48,16 @@ module Turbo::DriveHelper
     tag.meta(name: "turbo-visit-control", content: "reload")
   end
 
+  # Opt the page into view transitions during Turbo Drive visits.
+  def turbo_enables_view_transitions
+    provide :head, turbo_enables_view_transitions_tag
+  end
+
+  # See +turbo_enables_view_transitions+.
+  def turbo_enables_view_transitions_tag
+    tag.meta(name: "turbo-view-transition", content: "true")
+  end
+
   # Configure how to handle page refreshes. A page refresh happens when
   # Turbo loads the current page again with a *replace* visit:
   #
