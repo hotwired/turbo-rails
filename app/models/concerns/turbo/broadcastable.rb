@@ -421,14 +421,14 @@ module Turbo::Broadcastable
     broadcast_update_later_to self, **rendering
   end
 
-  # Same as <tt>broadcast_before_to</tt> but run asynchronously via a <tt>Turbo::Streams::BroadcastJob</tt>.
+  # Same as <tt>broadcast_before_to</tt> but run asynchronously via a <tt>Turbo::Streams::ActionBroadcastJob</tt>.
   def broadcast_before_later_to(*streamables, target: nil, targets: nil, **rendering)
     raise ArgumentError, "at least one of target or targets is required" unless target || targets
 
     Turbo::StreamsChannel.broadcast_before_later_to(*streamables, **extract_options_and_add_target(rendering.merge(target: target, targets: targets))) unless suppressed_turbo_broadcasts?
   end
 
-  # Same as <tt>broadcast_after_to</tt> but run asynchronously via a <tt>Turbo::Streams::BroadcastJob</tt>.
+  # Same as <tt>broadcast_after_to</tt> but run asynchronously via a <tt>Turbo::Streams::ActionBroadcastJob</tt>.
   def broadcast_after_later_to(*streamables, target: nil, targets: nil, **rendering)
     raise ArgumentError, "at least one of target or targets is required" unless target || targets
 

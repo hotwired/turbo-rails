@@ -366,6 +366,12 @@ class Turbo::BroadcastableTest < ActionCable::Channel::TestCase
     end
   end
 
+  test "broadcast_after_to targets" do
+    assert_broadcast_on "stream", turbo_stream_action_tag("after", targets: ".message_1", template: render(@message)) do
+      @message.broadcast_after_to "stream", targets: ".message_1"
+    end
+  end
+
   test "broadcast_after_later_to targets" do
     @message.save! # Need to save the record, otherwise Active Job will not be able to retrieve it
 
@@ -373,12 +379,6 @@ class Turbo::BroadcastableTest < ActionCable::Channel::TestCase
       perform_enqueued_jobs do
         @message.broadcast_after_later_to "stream", targets: ".message_1"
       end
-    end
-  end
-
-  test "broadcast_after_to targets" do
-    assert_broadcast_on "stream", turbo_stream_action_tag("after", targets: ".message_1", template: render(@message)) do
-      @message.broadcast_after_to "stream", targets: ".message_1"
     end
   end
 
