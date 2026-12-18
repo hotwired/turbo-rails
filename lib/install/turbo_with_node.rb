@@ -6,4 +6,10 @@ else
 end
 
 say "Install Turbo"
-run "yarn add @hotwired/turbo-rails"
+if Rails.root.join("package-lock.json").exist?
+  run "npm install @hotwired/turbo-rails"
+elsif Rails.root.join("pnpm-lock.yaml").exist?
+  run "pnpm add @hotwired/turbo-rails"
+else
+  run "yarn add @hotwired/turbo-rails"
+end
