@@ -36,6 +36,9 @@ jobs:
         run: ruby bug_report_template.rb || ruby bug_report_template.rb
 
       - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - name: Run tests
         id: test
         run: bundle exec rake TESTOPT=-vdc
