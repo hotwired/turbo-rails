@@ -36,7 +36,7 @@ jobs:
         run: ruby bug_report_template.rb || ruby bug_report_template.rb
 
       - uses: oven-sh/setup-bun@v2
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 10
       - name: Run tests
