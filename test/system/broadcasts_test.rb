@@ -140,8 +140,8 @@ class BroadcastsTest < ApplicationSystemTestCase
     page.execute_script <<~JS
       const source = document.querySelector("turbo-cable-stream-source")
       const parent = source.parentNode
-      parent.appendChild(source)
-      parent.appendChild(source)
+      parent.appendChild(source); source.removeAttribute("connected")
+      parent.appendChild(source); source.removeAttribute("connected")
     JS
 
     assert_selector "turbo-cable-stream-source[connected]", visible: false
