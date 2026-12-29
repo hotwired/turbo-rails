@@ -170,25 +170,9 @@ class BroadcastsTest < ApplicationSystemTestCase
     JS
     assert_equal 1, subscriptions
 
-    # Action Cable dispatches subscribe and unsubscribe commands to a
-    # worker pool, so the unsubscribe from the first move can be processed
-    # after the resubscribe and remove the new server-side subscription,
-    # since both share an identifier. If the broadcast is lost that way,
-    # reconnect the source and broadcast again.
-    message = Message.create(content: "Message 1")
-
-    3.times do
-      message.broadcast_append_to(:messages)
-      break if has_text?("Message 1", wait: 1)
-
-      find(:turbo_cable_stream_source, connected: true).execute_script <<~JS
-        const { parentNode } = this
-        parentNode.appendChild(this); this.removeAttribute("connected")
-      JS
-      find(:turbo_cable_stream_source, connected: true)
+    assert_broadcasts_text "Message 1", to: :messages do |text, target|
+      Message.create(content: text).broadcast_append_to(target)
     end
-
-    within(:element, id: :messages) { assert_text "Message 1" }
   end
 
 private
