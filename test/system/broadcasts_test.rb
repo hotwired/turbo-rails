@@ -135,21 +135,16 @@ class BroadcastsTest < ApplicationSystemTestCase
 
   test "the turbo-cable-stream-source does not leak a subscription when moved twice in the same task" do
     visit messages_path
-    assert_selector "turbo-cable-stream-source[connected]", visible: false
 
-    page.execute_script <<~JS
-      const source = document.querySelector("turbo-cable-stream-source")
-      const parent = source.parentNode
-      parent.appendChild(source); source.removeAttribute("connected")
-      parent.appendChild(source); source.removeAttribute("connected")
+    find(:turbo_cable_stream_source, connected: true).execute_script <<~JS
+      const { parentNode } = this
+      parentNode.appendChild(this); this.removeAttribute("connected")
+      parentNode.appendChild(this); this.removeAttribute("connected")
     JS
 
-    assert_selector "turbo-cable-stream-source[connected]", visible: false
-
-    subscriptions = page.evaluate_script <<~JS
-      const source = document.querySelector("turbo-cable-stream-source")
-      source.subscription.consumer.subscriptions.subscriptions.filter(
-        subscription => subscription.identifier === source.subscription.identifier
+    subscriptions = find(:turbo_cable_stream_source, connected: true).evaluate_script <<~JS
+      this.subscription.consumer.subscriptions.subscriptions.filter(
+        ({ identifier }) => identifier === this.subscription.identifier
       ).length
     JS
     assert_equal 1, subscriptions
