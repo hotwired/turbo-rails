@@ -5421,7 +5421,7 @@ function walk(obj) {
 
 class TurboCableStreamSourceElement extends HTMLElement {
   static observedAttributes=[ "channel", "signed-stream-name" ];
-  #subscriptionGeneration = 0;
+  #subscriptionGeneration=0;
   constructor() {
     super();
     this.addEventListener("turbo:before-morph-attribute", this.#preserveConnectedAttribute);
@@ -5430,9 +5430,15 @@ class TurboCableStreamSourceElement extends HTMLElement {
     connectStreamSource(this);
     const generation = ++this.#subscriptionGeneration;
     const subscription = await subscribeTo(this.channel, {
-      received: (data) => { if (generation === this.#subscriptionGeneration) this.dispatchMessageEvent(data); },
-      connected: () => { if (generation === this.#subscriptionGeneration) this.subscriptionConnected(); },
-      disconnected: () => { if (generation === this.#subscriptionGeneration) this.subscriptionDisconnected(); }
+      received: data => {
+        if (generation === this.#subscriptionGeneration) this.dispatchMessageEvent(data);
+      },
+      connected: () => {
+        if (generation === this.#subscriptionGeneration) this.subscriptionConnected();
+      },
+      disconnected: () => {
+        if (generation === this.#subscriptionGeneration) this.subscriptionDisconnected();
+      }
     });
     if (generation === this.#subscriptionGeneration) {
       this.subscription = subscription;
