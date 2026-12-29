@@ -133,7 +133,33 @@ class BroadcastsTest < ApplicationSystemTestCase
     assert_turbo_cable_stream_source message, connected: true
   end
 
-  private
+  test "the turbo-cable-stream-source does not leak a subscription when moved twice in the same task" do
+    visit messages_path
+    assert_selector "turbo-cable-stream-source[connected]", visible: false
+
+    page.execute_script <<~JS
+      const source = document.querySelector("turbo-cable-stream-source")
+      const parent = source.parentNode
+      parent.appendChild(source)
+      parent.appendChild(source)
+    JS
+
+    assert_selector "turbo-cable-stream-source[connected]", visible: false
+
+    subscriptions = page.evaluate_script <<~JS
+      const source = document.querySelector("turbo-cable-stream-source")
+      source.subscription.consumer.subscriptions.subscriptions.filter(
+        subscription => subscription.identifier === source.subscription.identifier
+      ).length
+    JS
+    assert_equal 1, subscriptions
+
+    assert_broadcasts_text "Message 1", to: :messages do |text, target|
+      Message.create(content: text).broadcast_append_to(target)
+    end
+  end
+
+private
 
   def reconnect_cable_stream_source(from:, to:)
     cable_stream_source = find(:turbo_cable_stream_source, signed_stream_name: from)

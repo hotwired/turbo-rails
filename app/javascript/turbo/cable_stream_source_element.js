@@ -5,6 +5,8 @@ import snakeize from "./snakeize"
 class TurboCableStreamSourceElement extends HTMLElement {
   static observedAttributes = ["channel", "signed-stream-name"]
 
+  #subscriptionGeneration = 0
+
   constructor() {
     super()
     this.addEventListener("turbo:before-morph-attribute", this.#preserveConnectedAttribute)
@@ -12,21 +14,30 @@ class TurboCableStreamSourceElement extends HTMLElement {
 
   async connectedCallback() {
     connectStreamSource(this)
-    this.subscription = await subscribeTo(this.channel, {
-      received: this.dispatchMessageEvent.bind(this),
-      connected: this.subscriptionConnected.bind(this),
-      disconnected: this.subscriptionDisconnected.bind(this)
+    const generation = ++this.#subscriptionGeneration
+
+    const subscription = await subscribeTo(this.channel, {
+      received: (data) => { if (generation === this.#subscriptionGeneration) this.dispatchMessageEvent(data) },
+      connected: () => { if (generation === this.#subscriptionGeneration) this.subscriptionConnected() },
+      disconnected: () => { if (generation === this.#subscriptionGeneration) this.subscriptionDisconnected() }
     })
+
+    if (generation === this.#subscriptionGeneration) {
+      this.subscription = subscription
+    } else {
+      subscription.unsubscribe()
+    }
   }
 
   disconnectedCallback() {
+    this.#subscriptionGeneration++
     disconnectStreamSource(this)
     if (this.subscription) this.subscription.unsubscribe()
     this.subscriptionDisconnected()
   }
 
   attributeChangedCallback() {
-    if (this.subscription) {
+    if (this.isConnected) {
       this.disconnectedCallback()
       this.connectedCallback()
     }
