@@ -133,6 +133,27 @@ class BroadcastsTest < ApplicationSystemTestCase
     assert_turbo_cable_stream_source message, connected: true
   end
 
+  test "the turbo-cable-stream-source subscribes once when upgraded in the document" do
+    visit messages_path
+
+    find(:turbo_cable_stream_source, connected: true).execute_script <<~JS
+      const { subscriptions } = this.subscription.consumer
+      const create = subscriptions.create
+      window.subscribed = 0
+      subscriptions.create = function() {
+        window.subscribed++
+        return create.apply(this, arguments)
+      }
+
+      const { body } = new DOMParser().parseFromString(this.outerHTML, "text/html")
+      body.firstElementChild.removeAttribute("connected")
+      this.replaceWith(body.firstElementChild)
+    JS
+
+    assert_selector :turbo_cable_stream_source, connected: true, count: 1
+    assert_equal 1, evaluate_script("window.subscribed"), "Elements parsed into an inert document are upgraded when inserted"
+  end
+
   test "the turbo-cable-stream-source does not leak a subscription when moved twice in the same task" do
     visit messages_path
 

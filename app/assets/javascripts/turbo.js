@@ -5421,12 +5421,14 @@ function walk(obj) {
 
 class TurboCableStreamSourceElement extends HTMLElement {
   static observedAttributes=[ "channel", "signed-stream-name" ];
+  #connectedCallbackFired=false;
   #subscriptionGeneration=0;
   constructor() {
     super();
     this.addEventListener("turbo:before-morph-attribute", this.#preserveConnectedAttribute);
   }
   async connectedCallback() {
+    this.#connectedCallbackFired = true;
     connectStreamSource(this);
     const generation = ++this.#subscriptionGeneration;
     const subscription = await subscribeTo(this.channel, {
@@ -5447,13 +5449,14 @@ class TurboCableStreamSourceElement extends HTMLElement {
     }
   }
   disconnectedCallback() {
+    this.#connectedCallbackFired = false;
     this.#subscriptionGeneration++;
     disconnectStreamSource(this);
     if (this.subscription) this.subscription.unsubscribe();
     this.subscriptionDisconnected();
   }
   attributeChangedCallback() {
-    if (this.isConnected) {
+    if (this.#connectedCallbackFired) {
       this.disconnectedCallback();
       this.connectedCallback();
     }

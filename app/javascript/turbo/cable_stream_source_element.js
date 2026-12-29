@@ -5,6 +5,7 @@ import snakeize from "./snakeize"
 class TurboCableStreamSourceElement extends HTMLElement {
   static observedAttributes = ["channel", "signed-stream-name"]
 
+  #connectedCallbackFired = false
   #subscriptionGeneration = 0
 
   constructor() {
@@ -13,6 +14,7 @@ class TurboCableStreamSourceElement extends HTMLElement {
   }
 
   async connectedCallback() {
+    this.#connectedCallbackFired = true
     connectStreamSource(this)
     const generation = ++this.#subscriptionGeneration
 
@@ -30,6 +32,7 @@ class TurboCableStreamSourceElement extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.#connectedCallbackFired = false
     this.#subscriptionGeneration++
     disconnectStreamSource(this)
     if (this.subscription) this.subscription.unsubscribe()
@@ -37,7 +40,7 @@ class TurboCableStreamSourceElement extends HTMLElement {
   }
 
   attributeChangedCallback() {
-    if (this.isConnected) {
+    if (this.#connectedCallbackFired) {
       this.disconnectedCallback()
       this.connectedCallback()
     }
