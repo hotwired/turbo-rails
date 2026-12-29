@@ -156,16 +156,18 @@ class BroadcastsTest < ApplicationSystemTestCase
 
   test "the turbo-cable-stream-source keeps its subscription when moved twice in the same task" do
     visit messages_path
-    record_cable_commands
+    element = find(:turbo_cable_stream_source, connected: true)
 
-    find(:turbo_cable_stream_source, connected: true).execute_script <<~JS
+    action_cable_commands = record_cable_commands(element)
+
+    element.execute_script <<~JS
       const { parentNode } = this
       parentNode.appendChild(this)
       parentNode.appendChild(this)
     JS
 
     assert_selector :turbo_cable_stream_source, connected: true, count: 1
-    assert_empty cable_commands, "Expected moves within a task to settle without replacing the subscription"
+    assert_empty action_cable_commands.call, "Expected moves within a task to settle without replacing the subscription"
     assert_broadcasts_text "Message 1", to: :messages do |text, target|
       Message.create(content: text).broadcast_append_to(target)
     end
@@ -173,27 +175,34 @@ class BroadcastsTest < ApplicationSystemTestCase
 
   test "the turbo-cable-stream-source unsubscribes once when removed" do
     visit messages_path
-    record_cable_commands
 
-    find(:turbo_cable_stream_source, connected: true).execute_script <<~JS
+    element = find(:turbo_cable_stream_source, connected: true)
+    action_cable_commands = record_cable_commands(element)
+
+    element.execute_script <<~JS
       window.removedStreamSource = this
       this.remove()
     JS
 
     assert_no_selector :turbo_cable_stream_source
-    assert_equal ["unsubscribe"], cable_commands, "Expected removal to unsubscribe exactly once"
+    assert_equal ["unsubscribe"], action_cable_commands.call, "Expected removal to unsubscribe exactly once"
   end
 
   test "the turbo-cable-stream-source resubscribes when removed and inserted in separate tasks" do
     visit messages_path
-    record_cable_commands
 
-    find(:turbo_cable_stream_source, connected: true).execute_script <<~JS
+    element = find(:turbo_cable_stream_source, connected: true)
+    action_cable_commands = record_cable_commands(element)
+
+    element.execute_script <<~JS
       window.removedStreamSource = this
       this.remove()
     JS
-    assert_equal ["unsubscribe"], cable_commands, "Expected to unsubscribe before being inserted again"
-    execute_script "document.body.append(window.removedStreamSource)"
+    assert_equal ["unsubscribe"], action_cable_commands.call, "Expected to unsubscribe before being inserted again"
+
+    execute_script <<~JS
+      document.body.append(window.removedStreamSource)
+    JS
 
     assert_selector :turbo_cable_stream_source, connected: true, count: 1
     assert_broadcasts_text "Message 1", to: :messages do |text, target|
@@ -201,10 +210,10 @@ class BroadcastsTest < ApplicationSystemTestCase
     end
   end
 
-private
+  private
 
-  def record_cable_commands
-    find(:turbo_cable_stream_source, connected: true).execute_script <<~JS
+  def record_cable_commands(element)
+    element.execute_script <<~JS
       const { consumer } = this.subscription
       const { send } = consumer
       window.cableCommands = []
@@ -213,10 +222,12 @@ private
         return send.call(this, data)
       }
     JS
-  end
 
-  def cable_commands
-    evaluate_script("window.cableCommands")
+    proc do
+      evaluate_script <<~JS
+        window.cableCommands
+      JS
+    end
   end
 
   def reconnect_cable_stream_source(from:, to:)
