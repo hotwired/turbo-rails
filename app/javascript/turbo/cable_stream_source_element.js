@@ -5,7 +5,7 @@ import snakeize from "./snakeize"
 class TurboCableStreamSourceElement extends HTMLElement {
   static observedAttributes = ["channel", "signed-stream-name"]
 
-  #connectedCallbackFired = false
+  #identifier = JSON.stringify(null)
   #subscriptionGeneration = 0
 
   constructor() {
@@ -13,37 +13,18 @@ class TurboCableStreamSourceElement extends HTMLElement {
     this.addEventListener("turbo:before-morph-attribute", this.#preserveConnectedAttribute)
   }
 
-  async connectedCallback() {
-    this.#connectedCallbackFired = true
+  connectedCallback() {
     connectStreamSource(this)
-    const generation = ++this.#subscriptionGeneration
-
-    const subscription = await subscribeTo(this.channel, {
-      received: (data) => { if (generation === this.#subscriptionGeneration) this.dispatchMessageEvent(data) },
-      connected: () => { if (generation === this.#subscriptionGeneration) this.subscriptionConnected() },
-      disconnected: () => { if (generation === this.#subscriptionGeneration) this.subscriptionDisconnected() }
-    })
-
-    if (generation === this.#subscriptionGeneration) {
-      this.subscription = subscription
-    } else {
-      subscription.unsubscribe()
-    }
+    this.#synchronizeSubscription()
   }
 
   disconnectedCallback() {
-    this.#connectedCallbackFired = false
-    this.#subscriptionGeneration++
     disconnectStreamSource(this)
-    if (this.subscription) this.subscription.unsubscribe()
-    this.subscriptionDisconnected()
+    this.#synchronizeSubscription()
   }
 
   attributeChangedCallback() {
-    if (this.#connectedCallbackFired) {
-      this.disconnectedCallback()
-      this.connectedCallback()
-    }
+    this.#synchronizeSubscription()
   }
 
   dispatchMessageEvent(data) {
@@ -63,6 +44,35 @@ class TurboCableStreamSourceElement extends HTMLElement {
     const channel = this.getAttribute("channel")
     const signed_stream_name = this.getAttribute("signed-stream-name")
     return { channel, signed_stream_name, ...snakeize({ ...this.dataset }) }
+  }
+
+  async #synchronizeSubscription() {
+    await Promise.resolve()
+
+    const channel = this.isConnected ? this.channel : null
+    const identifier = JSON.stringify(channel)
+    if (identifier === this.#identifier) return
+
+    this.#identifier = identifier
+    const generation = ++this.#subscriptionGeneration
+
+    if (this.subscription) this.subscription.unsubscribe()
+    this.subscription = null
+    this.subscriptionDisconnected()
+
+    if (channel) {
+      const subscription = await subscribeTo(channel, {
+        received: (data) => { if (generation === this.#subscriptionGeneration) this.dispatchMessageEvent(data) },
+        connected: () => { if (generation === this.#subscriptionGeneration) this.subscriptionConnected() },
+        disconnected: () => { if (generation === this.#subscriptionGeneration) this.subscriptionDisconnected() }
+      })
+
+      if (generation === this.#subscriptionGeneration) {
+        this.subscription = subscription
+      } else {
+        subscription.unsubscribe()
+      }
+    }
   }
 
   #preserveConnectedAttribute = (event) => {
