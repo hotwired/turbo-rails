@@ -5421,28 +5421,21 @@ function walk(obj) {
 
 class TurboCableStreamSourceElement extends HTMLElement {
   static observedAttributes=[ "channel", "signed-stream-name" ];
+  #subscribedChannel=null;
   constructor() {
     super();
     this.addEventListener("turbo:before-morph-attribute", this.#preserveConnectedAttribute);
   }
-  async connectedCallback() {
+  connectedCallback() {
     connectStreamSource(this);
-    this.subscription = await subscribeTo(this.channel, {
-      received: this.dispatchMessageEvent.bind(this),
-      connected: this.subscriptionConnected.bind(this),
-      disconnected: this.subscriptionDisconnected.bind(this)
-    });
+    this.#synchronizeSubscription();
   }
   disconnectedCallback() {
     disconnectStreamSource(this);
-    if (this.subscription) this.subscription.unsubscribe();
-    this.subscriptionDisconnected();
+    this.#synchronizeSubscription();
   }
   attributeChangedCallback() {
-    if (this.subscription) {
-      this.disconnectedCallback();
-      this.connectedCallback();
-    }
+    this.#synchronizeSubscription();
   }
   dispatchMessageEvent(data) {
     const event = new MessageEvent("message", {
@@ -5456,6 +5449,10 @@ class TurboCableStreamSourceElement extends HTMLElement {
   subscriptionDisconnected() {
     this.removeAttribute("connected");
   }
+  subscriptionRejected() {
+    this.#subscribedChannel = null;
+    this.subscription = null;
+  }
   get channel() {
     const channel = this.getAttribute("channel");
     const signed_stream_name = this.getAttribute("signed-stream-name");
@@ -5466,6 +5463,30 @@ class TurboCableStreamSourceElement extends HTMLElement {
         ...this.dataset
       })
     };
+  }
+  async #synchronizeSubscription() {
+    await Promise.resolve();
+    const channel = this.isConnected ? this.channel : null;
+    if (JSON.stringify(channel) !== JSON.stringify(this.#subscribedChannel)) {
+      this.#subscribedChannel = channel;
+      if (this.subscription) this.subscription.unsubscribe();
+      this.subscription = null;
+      this.subscriptionDisconnected();
+      if (channel) this.#subscribe(channel);
+    }
+  }
+  async #subscribe(channel) {
+    const subscription = await subscribeTo(channel, {
+      received: this.dispatchMessageEvent.bind(this),
+      connected: this.subscriptionConnected.bind(this),
+      disconnected: this.subscriptionDisconnected.bind(this),
+      rejected: this.subscriptionRejected.bind(this)
+    });
+    if (channel === this.#subscribedChannel) {
+      this.subscription = subscription;
+    } else {
+      subscription.unsubscribe();
+    }
   }
   #preserveConnectedAttribute=event => {
     if (event.target === this && event.detail.attributeName === "connected") {
